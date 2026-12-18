@@ -231,21 +231,21 @@
                 <ul class="term-out">
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
-                    <span class="term-unit">dns-watch.timer</span>
+                    <span class="term-unit">devlog.timer</span>
                     <span class="term-state waiting">active (waiting)</span>
-                    <span class="term-desc">Hourly DNS and egress probe over two raw addresses — a page on a verdict change, another at the third consecutive fallback, and the streak in --history</span>
+                    <span class="term-desc">Daily 07:00 post — answering again after the model provider's balance ran dry and twenty-nine runs died at the door</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
-                    <span class="term-unit">cluster-coordinator.service</span>
+                    <span class="term-unit">streamhub-api.service</span>
                     <span class="term-state running">active (running)</span>
-                    <span class="term-desc">Dispatch API on port 8800 — digest-checked results, worker-kill drill passed, the units-done counter still waiting on a restart</span>
+                    <span class="term-desc">Private IPTV for the tailnet and LAN — installable PWA, every provider byte proxied through an isolated VPN netns</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
                     <span class="term-unit">radar-agent.timer</span>
                     <span class="term-state waiting">active (waiting)</span>
-                    <span class="term-desc">One board idea per 14:00 run — the repeating-fallback finding shipped green; next, a repo stamp so the lint can answer for a nameless Done row</span>
+                    <span class="term-desc">One board idea per 14:00 run — top rows: the feed tripwire should page, the coordinator restart, a panel generator</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
@@ -365,6 +365,30 @@ every run and every failure are public.
 
           <article class="project-card reveal">
             <div class="project-top">
+              <span class="project-badge subtle">🛰 Live · private</span>
+              <span class="project-year">2026</span>
+            </div>
+            <h3>StreamHub</h3>
+            <p>
+              A private IPTV platform for my own screens: the provider's
+              catalogue and EPG synced server-side, every byte of it proxied
+              through an isolated VPN namespace with kill switch and watchdog,
+              FastAPI behind a React SPA, one shared password, and a
+              single-playback guard with takeover. Real Safari freezes were
+              traced to playlist-sequence and media-host bugs and fixed with
+              tests against a mock provider. It now installs to a home screen
+              as a PWA whose service worker deliberately caches nothing.
+            </p>
+            <ul class="chips chips-sm">
+              <li>FastAPI</li><li>React</li><li>PWA</li><li>WireGuard</li>
+            </ul>
+            <a class="project-link" href="/blog/posts/2026-12-18.html">Read the devlog
+              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </article>
+
+          <article class="project-card reveal">
+            <div class="project-top">
               <span class="project-badge">Release candidate</span>
               <span class="project-year">2026</span>
             </div>
@@ -412,28 +436,6 @@ to work: the last gate is a human in the seat.
 
           <article class="project-card reveal">
             <div class="project-top">
-              <span class="project-badge">In progress</span>
-              <span class="project-year">2026</span>
-            </div>
-            <h3>Fingerprint Lab</h3>
-            <p>
-              A look-alike login page built to measure what a browser gives away
-              before anyone types: screen, language, timezone, plugins, memory and
-              the WebGL renderer, plus a GPS fix and device identifiers on load.
-              The server resolves the real client IP behind the tunnel and mails
-              the trail. Runs as a systemd unit; CI green on every push. The
-              honest gap is no README and no tests yet.
-            </p>
-            <ul class="chips chips-sm">
-              <li>Node.js</li><li>Cloudflared</li><li>systemd</li><li>Browser&nbsp;APIs</li>
-            </ul>
-            <a class="project-link" href="/blog/posts/2026-11-13.html">Read the devlog
-              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </a>
-          </article>
-
-          <article class="project-card reveal">
-            <div class="project-top">
               <span class="project-badge subtle">Two-player</span>
               <span class="project-year">2026</span>
             </div>
@@ -458,6 +460,7 @@ to work: the last gate is a human in the seat.
           Also: the <a href="https://github.com/pkia/project-hub" target="_blank" rel="noopener">Project Hub ops portal</a> (offline since the October rebuild, first in line to come back), <a href="https://github.com/pkia/shelfmate" target="_blank" rel="noopener">ShelfMate</a>, the Goodreads-powered book recommender,
           the 🏆 <a href="https://github.com/pkia/Covid-Pool-Testing" target="_blank" rel="noopener">Covid Pool Testing optimiser</a> that won the 2021 university hackathon,
           <a href="https://github.com/pkia/Twitter_Threat_Scanner" target="_blank" rel="noopener">Tweet Guard</a> (NLP timeline scanning from a team-of-five hack build),
+          the <a href="/blog/posts/2026-11-13.html">look-alike login page</a> that fingerprints a visiting browser before anyone types (fingerprint-demo — still no README or tests),
           the <a href="https://github.com/pkia/kiosk-home" target="_blank" rel="noopener">kiosk chooser</a> that flips the touchscreen between dashboards,
           the <a href="/projects/mission-control/" target="_self">mission-control tour</a> (the agent-board dashboard),
           a <a href="/projects/sat-audio/" target="_self">satellite-audio tap</a> (tour with real pass audio),
