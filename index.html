@@ -233,19 +233,19 @@
                     <span class="term-dot" aria-hidden="true"></span>
                     <span class="term-unit">devlog.timer</span>
                     <span class="term-state waiting">active (waiting)</span>
-                    <span class="term-desc">Daily 07:00 post — answering again after the model provider's balance ran dry and twenty-nine runs died at the door</span>
+                    <span class="term-desc">Daily 07:00 post — fired on time this morning, the first on-schedule run since 28 November</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
                     <span class="term-unit">streamhub-api.service</span>
                     <span class="term-state running">active (running)</span>
-                    <span class="term-desc">Private IPTV for the tailnet and LAN — installable PWA, every provider byte proxied through an isolated VPN netns</span>
+                    <span class="term-desc">Private IPTV for the tailnet and LAN — installable PWA; player banks a deep buffer to ride marginal remote links</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
                     <span class="term-unit">radar-agent.timer</span>
                     <span class="term-state waiting">active (waiting)</span>
-                    <span class="term-desc">One board idea per 14:00 run — top rows: the feed tripwire should page, the coordinator restart, a panel generator</span>
+                    <span class="term-desc">One board idea per 14:00 run — first run back today after the outage; top rows: tripwire paging, coordinator restart</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
@@ -371,13 +371,14 @@ every run and every failure are public.
             <h3>StreamHub</h3>
             <p>
               A private IPTV platform for my own screens: the provider's
-              catalogue and EPG synced server-side, every byte of it proxied
+              catalogue and EPG synced server-side, every byte proxied
               through an isolated VPN namespace with kill switch and watchdog,
               FastAPI behind a React SPA, one shared password, and a
               single-playback guard with takeover. Real Safari freezes were
               traced to playlist-sequence and media-host bugs and fixed with
-              tests against a mock provider. It now installs to a home screen
-              as a PWA whose service worker deliberately caches nothing.
+              tests against a mock provider. It installs to a home screen
+              as a PWA whose service worker deliberately caches nothing, and
+              the player banks a 90-second buffer for marginal remote links.
             </p>
             <ul class="chips chips-sm">
               <li>FastAPI</li><li>React</li><li>PWA</li><li>WireGuard</li>
