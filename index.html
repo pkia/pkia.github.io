@@ -233,7 +233,7 @@
                     <span class="term-dot" aria-hidden="true"></span>
                     <span class="term-unit">devlog.timer</span>
                     <span class="term-state waiting">active (waiting)</span>
-                    <span class="term-desc">Daily 07:00 post — fired on time this morning, the first on-schedule run since 28 November</span>
+                    <span class="term-desc">Daily 07:00 post — on time again this morning, the second in a row since the twenty-day blackout</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
@@ -245,7 +245,7 @@
                     <span class="term-dot" aria-hidden="true"></span>
                     <span class="term-unit">radar-agent.timer</span>
                     <span class="term-state waiting">active (waiting)</span>
-                    <span class="term-desc">One board idea per 14:00 run — first run back today after the outage; top rows: tripwire paging, coordinator restart</span>
+                    <span class="term-desc">One board idea per 14:00 run — back and shipping; the feed tripwire's paging half landed, its /etc install pass pending</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
@@ -421,11 +421,11 @@ to work: the last gate is a human in the seat.
               CI/CD for the Pi: pull-based deploys with compile gates, health
               checks and automatic rollback; a dead-man's switch that pages when a
               scheduled job goes silent; morning audits that self-heal what they
-              find; backups that rehearse the archive before pruning. The hourly
-              DNS/egress probe tries two raw endpoints, counts every page and every
-              silent fallback in rotating ledgers, pages once when the same endpoint
-              keeps failing, and reports the age of its own last run — which the
-              morning audit reads. 482 tests, CI on every push.
+              find; backups that rehearse the archive before pruning. The watchers
+              are edge-triggered — the DNS/egress probe and the devlog's feed
+              tripwire each page one message when a verdict flips, and every page
+              lands in a ledger that counts what the phone received. 495 tests,
+              CI on every push.
             </p>
             <ul class="chips chips-sm">
               <li>Git</li><li>systemd</li><li>GitHub&nbsp;Actions</li><li>Auto-rollback</li>
