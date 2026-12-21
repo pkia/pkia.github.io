@@ -29,6 +29,16 @@ prompt and window chrome are never touched. Deterministic: running it
 twice produces a byte-identical file, and a page already up to date is
 not rewritten.
 
+The board is only trusted when its checkout is level with its remote:
+before writing, the board file at HEAD is compared with the same file
+at the remote tip (a fetch first, so the comparison is against what the
+remote holds now) — a board that differs there fails the render naming
+both commit shas and writes nothing, because a checkout left behind its
+remote would put stale work lines on the live homepage while looking
+current. When the check cannot run (not a checkout, no reachable
+remote, offline) the render proceeds from the local board and says so
+on stderr.
+
 Dev-time tool: run `python3 tools/render_currently.py` from the repo
 after changing the board (the default board is the sibling radar
 checkout, ../radar/IDEAS.md; pass --board to point elsewhere). The daily
@@ -36,7 +46,8 @@ devlog job runs it as part of the portfolio refresh.
 
 Exit codes: 0 rendered (or already up to date); 1 a named fault —
 over-cap row, empty board, missing location line, a page shape this
-tool does not model, unreadable input — and nothing is written.
+tool does not model, unreadable input, a board not level with its
+remote — and nothing is written.
 """
 
 from __future__ import annotations
@@ -45,6 +56,7 @@ import argparse
 import html
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,6 +66,7 @@ DEFAULT_PAGE = REPO / "index.html"
 
 DEFAULT_MAX_DESC_CHARS = 160  # owner directive 2026-09-12
 DEFAULT_MAX_LINES = 3         # AGENTS.md: "two or three work units"
+FETCH_TIMEOUT_S = 30           # the remote check never hangs the render
 
 # board repo prefixes -> the unit-name half of the panel line
 REPO_ALIASES = {
@@ -157,6 +170,99 @@ def check_desc_caps(rows, cap):
             )
 
 
+# ------------------------------------------------- the stale-board guard
+
+def _git(root, *args, timeout=None):
+    """Run one git verb quietly; -> CompletedProcess, or None on timeout."""
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    try:
+        return subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True, text=True, timeout=timeout, env=env,
+        )
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def check_board_fresh(board_path):
+    """Refuse to render a board whose checkout is not level with its remote.
+
+    The panel is public: a board checkout left behind its remote would put
+    stale work lines on the live homepage while looking current. Before
+    anything is written, the board file at HEAD is compared with the same
+    file at the remote tip (origin/<branch> after a fetch) — differing
+    blobs are a Fault naming both commit shas, and nothing is written.
+    Disagreement fails closed in both directions: a checkout *ahead* of
+    its remote renders board state the published board does not hold,
+    which is the same drift read from the other side.
+
+    When the check cannot run — not a git checkout, no reachable remote,
+    a detached HEAD, a board file not tracked at both refs — the render
+    proceeds from the local board and says so on stderr: a warning,
+    never a silent pass. A remote that is merely *ahead in other files*
+    (the board blob itself identical) also proceeds, with a note.
+    """
+    r = _git(board_path.parent, "rev-parse", "--show-toplevel")
+    if r is None or r.returncode != 0:
+        print(f"note: {board_path} is not inside a git checkout — the board "
+              "was not checked against a remote", file=sys.stderr)
+        return
+    root = Path(r.stdout.strip())
+
+    r = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+    branch = r.stdout.strip() if r is not None and r.returncode == 0 else ""
+    if not branch or branch == "HEAD":
+        print(f"note: the board's checkout ({root}) has a detached HEAD — "
+              "the board was not checked against a remote", file=sys.stderr)
+        return
+
+    r = _git(root, "fetch", "origin", timeout=FETCH_TIMEOUT_S)
+    if r is None or r.returncode != 0:
+        if r is None:
+            reason = f"fetch timed out after {FETCH_TIMEOUT_S} s"
+        else:
+            lines = [ln for ln in r.stderr.splitlines() if ln.strip()]
+            reason = lines[0].strip() if lines else "fetch failed"
+        print(f"note: remote 'origin' unreachable ({reason}) — the board was "
+              "not checked against it; rendering from the local checkout",
+              file=sys.stderr)
+        return
+
+    remote_ref = f"origin/{branch}"
+    local, remote = _git(root, "rev-parse", "HEAD"), _git(root, "rev-parse", remote_ref)
+    if local is None or remote is None or local.returncode != 0 or remote.returncode != 0:
+        print(f"note: no {remote_ref} ref after fetch — the board was not "
+              "checked against a remote", file=sys.stderr)
+        return
+    local_sha, remote_sha = local.stdout.strip(), remote.stdout.strip()
+    if local_sha == remote_sha:
+        return  # level with the remote — render as today
+
+    rel = os.path.relpath(board_path, root)
+    blob_local = _git(root, "rev-parse", f"HEAD:{rel}")
+    blob_remote = _git(root, "rev-parse", f"{remote_ref}:{rel}")
+    if (blob_local is None or blob_remote is None
+            or blob_local.returncode != 0 or blob_remote.returncode != 0):
+        print(f"note: the board file is not tracked at both HEAD and "
+              f"{remote_ref} — not comparable; rendering from the local "
+              "checkout", file=sys.stderr)
+        return
+    if blob_local.stdout.strip() == blob_remote.stdout.strip():
+        print(f"note: HEAD {local_sha[:12]} != {remote_ref} "
+              f"{remote_sha[:12]}, but the board file is identical at both "
+              "— rendering", file=sys.stderr)
+        return
+
+    raise Fault(
+        f"the board at {board_path} is not level with its remote — HEAD "
+        f"{local_sha} vs {remote_ref} {remote_sha}, and the board file "
+        "differs between them: a checkout left behind its remote would put "
+        "stale work lines on the page while looking current. Fetch or pull "
+        "the board's checkout (or push the local board) and re-run; "
+        "nothing was written."
+    )
+
+
 def select_lines(in_progress, proposed, max_lines):
     lines, seen = [], set()
     for row in in_progress + proposed:
@@ -251,6 +357,10 @@ def main(argv=None):
             page_text = page_path.read_text(encoding="utf-8")
         except OSError as exc:
             raise Fault(f"cannot read the page: {page_path} ({exc.strerror})")
+
+        # the stale-board guard: refuse before anything is written when the
+        # board's checkout disagrees with its remote (fetch, compare blobs)
+        check_board_fresh(board_path)
 
         in_progress, proposed, stamped, prefixless = parse_board(board_text)
         check_desc_caps(in_progress + proposed, args.max_desc_chars)
