@@ -723,3 +723,178 @@ def test_summary_write_failure_never_fails_the_run(ext_site, tmp_path):
     srv.shutdown()
     assert r.returncode == 0, r.stdout + r.stderr
     assert "summary not written" in r.stdout
+
+
+# ---- external pass → allowlist: expected noise explained, stale named ----
+# The 11-15 row: on a clean tree the pass flagged the same WAF 403s and
+# private-repo 404s every run, and a summary that always says 16 is a
+# summary nobody reads. The allowlist contract: a reason on file moves a
+# finding out of the summary's findings table (the log line stays,
+# marked), a dead URL with no reason stays in it, an entry that matched
+# nothing is itself reported as stale, and none of it can change the
+# exit code — report-only, either way.
+
+def _plant(site, base, *paths):
+    p = site / "blog" / "posts" / "2026-11-01.html"
+    p.write_text(p.read_text() +
+                 "".join(f'  <a href="{base}{path}">x</a>\n'
+                         for path in paths))
+
+
+def test_allowlisted_finding_leaves_the_summary_not_the_log(ext_site, tmp_path):
+    site, base, srv, hits = ext_site
+    _plant(site, base, "/gone", "/live")
+    (site / "tools").mkdir()
+    (site / "tools" / "external-allowlist").write_text(
+        f"{base}/gone | fixture noise\n")
+    summary = tmp_path / "summary.md"
+    r = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe"},
+            ["--summary", str(summary)])
+    srv.shutdown()
+    assert r.returncode == 0, r.stdout + r.stderr
+    # the log keeps the fact, now carrying its reason
+    assert f"external: {base}/gone -> 404 (allowlisted: fixture noise)" \
+        in r.stdout
+    assert "2 unique link(s), 1 flagged" in r.stdout
+    assert "1 allowlisted finding(s) with a reason on file, " \
+        "0 stale allowlist entry(ies)" in r.stdout
+    text = summary.read_text()
+    assert "2 unique link(s), 1 flagged" in text
+    assert "**1 allowlisted**" in text
+    assert f"| {base}/gone | 404 | fixture noise |" in text
+    assert "**0 unexplained finding(s)**" in text
+    assert text.count("| http") == 1, text   # the allowlisted row only
+
+
+def test_dead_url_without_a_reason_is_the_summary_finding(ext_site, tmp_path):
+    site, base, srv, hits = ext_site
+    _plant(site, base, "/gone", "/missing")
+    (site / "tools").mkdir()
+    (site / "tools" / "external-allowlist").write_text(
+        f"{base}/gone | fixture noise\n")
+    summary = tmp_path / "summary.md"
+    r = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe"},
+            ["--summary", str(summary)])
+    srv.shutdown()
+    assert r.returncode == 0, r.stdout + r.stderr
+    text = summary.read_text()
+    assert "2 unique link(s), 2 flagged" in text
+    assert "**1 finding(s) with no reason on file:**" in text
+    assert f"| {base}/missing | 404 |" in text
+    assert f"| {base}/gone | 404 | fixture noise |" in text
+    # one allowlisted row + one real finding row, nothing more
+    assert text.count("| http") == 2, text
+
+
+def test_stale_allowlist_entry_is_reported_for_pruning(ext_site, tmp_path):
+    site, base, srv, hits = ext_site
+    _plant(site, base, "/gone")     # /live is not even linked this run
+    (site / "tools").mkdir()
+    (site / "tools" / "external-allowlist").write_text(
+        f"{base}/gone | fixture noise\n"
+        f"{base}/live | was flaky once\n")
+    summary = tmp_path / "summary.md"
+    r = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe"},
+            ["--summary", str(summary)])
+    srv.shutdown()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (f"external: allowlist entry stale (not flagged this run): "
+            f"{base}/live — was flaky once") in r.stdout
+    assert ("1 allowlisted finding(s) with a reason on file, "
+            "1 stale allowlist entry(ies)") in r.stdout
+    text = summary.read_text()
+    assert "**1 stale allowlist entry(ies)**" in text
+    assert f"- {base}/live — was flaky once" in text
+
+
+def test_malformed_allowlist_lines_reported_never_fatal(ext_site):
+    site, base, srv, hits = ext_site
+    _plant(site, base, "/gone")
+    (site / "tools").mkdir()
+    (site / "tools" / "external-allowlist").write_text(
+        "# fixture allowlist\n"
+        "just a sentence\n"
+        "ftp://bad | scheme\n"
+        f"{base}/gone |\n"
+        f"{base}/gone | fixture noise\n"
+        f"{base}/gone | second entry\n")
+    r = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe"})
+    srv.shutdown()
+    assert r.returncode == 0, \
+        "a malformed allowlist is a report, never a fault: " \
+        + r.stdout + r.stderr
+    for expected in ("allowlist line 2: exactly one '|' separator",
+                     "allowlist line 3: URL must be http(s)",
+                     "allowlist line 4: empty reason",
+                     "allowlist line 6:",
+                     "is already listed — first entry wins"):
+        assert expected in r.stdout, r.stdout
+        assert expected in r.stderr, "problems are loud on stderr too"
+    # the one valid entry still works, first entry wins
+    assert f"(allowlisted: fixture noise)" in r.stdout
+
+
+def test_skipped_pass_names_no_stale_allowlist_entries(ext_site):
+    site, base, srv, hits = ext_site
+    _plant(site, base, "/gone")
+    (site / "tools").mkdir()
+    (site / "tools" / "external-allowlist").write_text(
+        f"{base}/gone | fixture noise\n")
+    r = run(site, {"CHECK_SITE_PROBE_URL": "http://localhost:1/probe"})
+    srv.shutdown()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "SKIPPED" in r.stdout and "no network" in r.stdout
+    assert "stale" not in r.stdout and "stale" not in r.stderr, \
+        "nothing was measured, so no entry can be called stale"
+    assert "allowlisted" not in r.stdout
+
+
+def test_allowlist_flag_env_and_missing_file(ext_site, tmp_path):
+    site, base, srv, hits = ext_site
+    _plant(site, base, "/gone")
+    (site / "tools").mkdir()
+    (site / "tools" / "external-allowlist").write_text(
+        f"{base}/gone | from the default path\n")
+    elsewhere = tmp_path / "other-allowlist"
+    elsewhere.write_text(f"{base}/gone | from the override\n")
+    r_flag = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe"},
+                 ["--allowlist", str(elsewhere)])
+    assert "(allowlisted: from the override)" in r_flag.stdout
+    r_env = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe",
+                       "CHECK_SITE_ALLOWLIST": str(elsewhere)})
+    assert "(allowlisted: from the override)" in r_env.stdout
+    r_default = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe"})
+    srv.shutdown()
+    assert "(allowlisted: from the default path)" in r_default.stdout
+    # a named allowlist that cannot be read is a loud report, not a fault
+    r_missing = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe"},
+                    ["--allowlist", str(tmp_path / "nope")])
+    assert r_missing.returncode == 0, r_missing.stdout
+    assert "allowlist unreadable" in r_missing.stdout
+
+
+def test_without_an_allowlist_the_pass_is_unchanged(ext_site):
+    site, base, srv, hits = ext_site
+    _plant(site, base, "/gone", "/live")
+    r = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe"})
+    srv.shutdown()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "allowlist" not in r.stdout and "allowlist" not in r.stderr, \
+        "no file, no allowlist output — the pass runs exactly as before"
+    assert f"external: {base}/gone -> 404" in r.stdout
+    assert "2 unique link(s), 1 flagged" in r.stdout
+
+
+def test_real_repo_allowlist_parses_with_a_reason_everywhere():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("check_site_mod", CHECKER)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    path = REPO / "tools" / "external-allowlist"
+    assert path.is_file(), "the committed allowlist must exist"
+    entries, problems = mod.load_allowlist(path)
+    assert problems == [], problems
+    assert len(entries) >= 29, "the measured noise of 2026-12-22 is on file"
+    for url, reason_text in entries.items():
+        assert url.startswith(("http://", "https://"))
+        assert reason_text.strip(), f"no reason for {url}"

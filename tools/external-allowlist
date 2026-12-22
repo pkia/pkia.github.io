@@ -1,0 +1,41 @@
+# tools/external-allowlist — the external pass's expected noise.
+#
+# One URL per line, "url | reason", consulted by tools/check_site.py:
+# an allowlisted finding keeps its log line but leaves the run summary's
+# findings table, and an entry that stops matching a flagged URL is itself
+# reported as stale — prune it then. This file is report-only: it can
+# never change the run's exit code.
+#
+# A genuinely dead link must NOT be listed here — dead links are the
+# findings the summary exists to surface. (As of 2026-12-22 the two real
+# ones, both 404 with a browser UA too, are selfh.st/survey/2026-open/
+# and the github.blog disposable-compute post.)
+https://dl.acm.org/doi/10.1145/3373396 | ACM Digital Library blocks non-browser clients (403 even with a browser UA)
+https://github.com/pkia/ais_analysis | private pkia repo — 404 to anonymous visitors
+https://github.com/pkia/cluster-prototype | private pkia repo (live, in-scope) — 404 to anonymous visitors
+https://github.com/pkia/cs2-train | private pkia repo — 404 to anonymous visitors
+https://github.com/pkia/forex-copybot | retired old-deployment repo (owner directive 2026-11-02) — not publicly visible
+https://github.com/pkia/job-alerts | private pkia repo — 404 to anonymous visitors
+https://github.com/pkia/product-autopilot | private pkia repo — 404 to anonymous visitors
+https://github.com/pkia/twitter-launch | retired old-deployment repo (owner directive 2026-11-02) — not publicly visible
+https://liquipedia.net/counterstrike | Liquipedia WAF blocks scripted clients (403 even with a browser UA)
+https://peopleanalyst.com/research/devplane/wp1-loop-that-can-say-no | rate-limits this checker (429 even with a browser UA)
+https://venturebeat.com/security/companies-are-putting-jev-in-charge-of-ai-agent-decisions-and-prompt-injection-can-influence-the-verdict | rate-limits this checker (429 even with a browser UA)
+https://www.globenewswire.com/news-release/2026/09/23/3367496/0/en/qodo-s-2026-state-of-ai-code-quality-report-reveals-growing-verification-challenge-as-agentic-development-scales.html | GlobeNewswire CDN blocks scripted clients (403 even with a browser UA)
+https://www.morphllm.com/best-ai-coding-agents-2026 | rate-limits this checker (429 even with a browser UA)
+https://www.oecd.org/en/data/dashboards/monitoring-maritime-trade-the-oecd-ais-vessel-tracking-dashboard.html | OECD site blocks scripted clients (403 even with a browser UA)
+https://www.raspberrypi.com/news/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/a-new-approach-to-raspberry-pi-os-releases/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/an-updated-look-for-the-raspberry-pi-desktop/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/configure-early-boot-splash-screens-for-spi-and-i2c-based-displays/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/emulate-apple-ii-on-raspberry-pi/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/everything-is-better-with-lasers/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/get-started-with-litert-on-raspberry-pi/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/introducing-the-raspberry-pi-compute-module-5-programming-jig/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/pi-sky-flight-tracking-dashboard/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/price-increases-for-2gb-raspberry-pi-4-and-raspberry-pi-5/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/price-rises-for-some-16gb-raspberry-pi-products/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/raspberry-pi-desktop-now-available-for-pc-and-mac/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/raspberry-pi-smart-display-module-available-now-at-30/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/the-eu-cyber-resilience-act-mandatory-reporting-requirements/ | raspberrypi.com WAF blocks this checker (403 even with a browser UA)
+https://www.raspberrypi.com/news/turn-text-input-into-actions-with-needle-a-14mb-function-calling-llm | raspberrypi.com WAF blocks this checker (403 even with a browser UA)

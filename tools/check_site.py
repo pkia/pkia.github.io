@@ -23,7 +23,21 @@ This script runs the gates instead:
               run summary — $GITHUB_STEP_SUMMARY, or --summary PATH —
               so a dead link shows on the job's page without anyone
               opening the log; the summary is appended, and writing it
-              never changes the exit code. Knobs (all optional env):
+              never changes the exit code. The pass's EXPECTED NOISE
+              (WAF 403s, bot 429s, private-repo 404s that repeat every
+              run) is catalogued in tools/external-allowlist, one URL
+              per line as "url | reason": an allowlisted finding keeps
+              its log line but leaves the summary's findings table
+              carrying only the explained noise, and an allowlist
+              entry that no longer matches a flagged URL is itself
+              reported as STALE so the file cannot rot silently. The
+              allowlist is report-only like the rest of the pass — a
+              missing, malformed or stale entry never changes the exit
+              code, and a genuinely dead link must never be listed in
+              it: dead links are the findings the summary exists to
+              surface. Default path: <root>/tools/external-allowlist
+              when present; --allowlist PATH or CHECK_SITE_ALLOWLIST
+              overrides. Knobs (all optional env):
               CHECK_SITE_PROBE_URL (default the site's own origin),
               CHECK_SITE_TIMEOUT (default 10 s per attempt)
   feed        feed.xml and blog/posts/ are 1:1 — every post appears in
@@ -61,6 +75,7 @@ from urllib.parse import urljoin, urlsplit
 
 BASE = "https://pkia.github.io"
 POSTS_DIR = "blog/posts"
+TOOLS_DIR = "tools"
 INDEX_FILE = "blog/index.html"
 FEED_FILE = "feed.xml"
 SITEMAP_FILE = "sitemap.xml"
@@ -229,19 +244,78 @@ def fetch_with_retry(url, timeout, attempts=2):
     return None, f"unreachable after {attempts} attempts ({detail})"
 
 
-def check_external(refs):
+def load_allowlist(path):
+    """Read the external pass's allowlist: one URL per line, "url | reason".
+
+    Blank lines and #-comments are ignored. A line without exactly one
+    " | " separator, an entry whose URL is not http(s), an empty
+    reason, or a URL listed twice is a *problem* — reported by line
+    number (first entry wins) — but never a fault: the allowlist is as
+    report-only as the pass it serves. Returns (entries, problems)
+    where entries is {url: reason}.
+    """
+    entries, problems = {}, []
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as err:
+        return {}, [f"allowlist unreadable — {err}"]
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.count("|") != 1:
+            problems.append(f"allowlist line {lineno}: exactly one "
+                            f"'|' separator expected, got {line.count('|')}")
+            continue
+        url, reason = (part.strip() for part in line.split("|", 1))
+        if not url.startswith(("http://", "https://")):
+            problems.append(f"allowlist line {lineno}: URL must be "
+                            f"http(s), got {url!r}")
+            continue
+        if not reason:
+            problems.append(f"allowlist line {lineno}: empty reason "
+                            f"for {url}")
+            continue
+        if url in entries:
+            problems.append(f"allowlist line {lineno}: {url} is already "
+                            f"listed — first entry wins")
+            continue
+        entries[url] = reason
+    return entries, problems
+
+
+def allowlist_target(cli_value, root):
+    """Where the allowlist comes from: --allowlist PATH wins, then
+    CHECK_SITE_ALLOWLIST, then <root>/tools/external-allowlist when it
+    exists (a fixture tree without one runs exactly as before)."""
+    raw = str(cli_value) if cli_value else os.environ.get(
+        "CHECK_SITE_ALLOWLIST", "")
+    if raw.strip():
+        return Path(raw.strip()).expanduser()
+    default = root / TOOLS_DIR / "external-allowlist"
+    return default if default.is_file() else None
+
+
+def check_external(refs, allowlist=None):
     """The external pass: report-only, never exit-code-bearing.
 
     refs is [(file, line, url)] as found by the links gate. One timed
-    check per unique URL, in parallel; every non-answer or 4xx/5xx gets
-    a line naming URL and status. Returns (unique, flagged, skipped,
-    findings) where findings is [(url, detail-or-status)] — the same
+    check per unique URL, in parallel; every non-answer or 4xx/5xx gets a
+    line naming URL and status. allowlist (a {url: reason} dict, or None
+    when no allowlist is in play) moves a flagged URL whose reason is on
+    file from the findings to the suppressed list — the log line stays,
+    marked, but the summary's findings table keeps only the unexplained
+    links. An allowlist entry that matched no flagged URL this run is
+    reported as stale, so the file cannot rot silently. Returns
+    (unique, flagged, skipped, findings, suppressed, stale) where
+    findings is [(url, detail-or-status)], suppressed is
+    [(url, status, reason)] and stale is [(url, reason)] — the same
     facts the run summary is built from, so the log and the summary can
     never disagree.
     """
     unique = sorted({u for _, _, u in refs})
     if not unique:
-        return 0, 0, False, []
+        return 0, 0, False, [], [], []
     probe_url = os.environ.get("CHECK_SITE_PROBE_URL", BASE)
     timeout = float(os.environ.get("CHECK_SITE_TIMEOUT", "10"))
     status, detail = fetch_status(probe_url, timeout)
@@ -249,7 +323,8 @@ def check_external(refs):
         line = f"external: SKIPPED — no network (probe {probe_url}: {detail})"
         print(line)
         print(line, file=sys.stderr)
-        return len(unique), 0, True, [(probe_url, detail)]
+        # nothing was measured, so no allowlist entry can be called stale
+        return len(unique), 0, True, [(probe_url, detail)], [], []
     results = {}
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {u: pool.submit(fetch_with_retry, u, timeout) for u in unique}
@@ -257,15 +332,32 @@ def check_external(refs):
             results[u] = fut.result()
     flagged = 0
     findings = []
+    suppressed = []
     for u in unique:
         status, detail = results[u]
         if status is None or status >= 400:
             flagged += 1
             shown = detail or status
-            findings.append((u, shown))
-            print(f"external: {u} -> {shown}")
+            reason = allowlist.get(u) if allowlist else None
+            if reason is not None:
+                suppressed.append((u, shown, reason))
+                print(f"external: {u} -> {shown} (allowlisted: {reason})")
+            else:
+                findings.append((u, shown))
+                print(f"external: {u} -> {shown}")
+    stale = []
+    if allowlist:
+        matched = {u for u, _, _ in suppressed}
+        for u, reason in sorted(allowlist.items()):
+            if u not in matched:
+                stale.append((u, reason))
+                print(f"external: allowlist entry stale (not flagged "
+                      f"this run): {u} — {reason}")
     print(f"external: {len(unique)} unique link(s), {flagged} flagged")
-    return len(unique), flagged, False, findings
+    if allowlist is not None:
+        print(f"external: {len(suppressed)} allowlisted finding(s) with a "
+              f"reason on file, {len(stale)} stale allowlist entry(ies)")
+    return len(unique), flagged, False, findings, suppressed, stale
 
 
 def summary_target(cli_value):
@@ -277,11 +369,18 @@ def summary_target(cli_value):
     return Path(raw.strip()).expanduser()
 
 
-def render_summary(unique, findings, skipped, probe_detail=""):
+def render_summary(unique, findings, skipped, probe_detail="",
+                   suppressed=(), stale=()):
     """The summary block: markdown, one row per flagged link.
 
     skipped means the pass could not measure anything — that is stated
-    as such, never rendered as a clean result.
+    as such, never rendered as a clean result. suppressed are the
+    flagged links whose reason is on file (expected noise — a table
+    with the reason, so the count stays honest); findings are the links
+    nobody has explained, which is the list the summary exists for.
+    stale are allowlist entries that matched nothing this run — listed
+    for pruning. With no allowlist in play the block is exactly what
+    it has always been.
     """
     lines = ["## External link check", ""]
     if skipped:
@@ -291,16 +390,38 @@ def render_summary(unique, findings, skipped, probe_detail=""):
     if not unique:
         lines += ["**0 external links** — nothing to check.", ""]
         return "\n".join(lines)
-    if findings:
-        lines += [f"**{unique} unique link(s), {len(findings)} flagged** — "
-                  "report-only; this does not affect the run's verdict.", "",
-                  "| URL | Status |", "| --- | --- |"]
-        for url, shown in findings:
-            lines.append(f"| {url} | {shown} |")
-        lines.append("")
+    if findings or suppressed:
+        lines += [f"**{unique} unique link(s), "
+                  f"{len(findings) + len(suppressed)} flagged** — "
+                  "report-only; this does not affect the run's verdict.",
+                  ""]
+        if suppressed:
+            lines += [f"**{len(suppressed)} allowlisted** — expected noise, "
+                      "reason on file:", "",
+                      "| URL | Status | Reason |", "| --- | --- | --- |"]
+            for url, shown, reason in suppressed:
+                lines.append(f"| {url} | {shown} | {reason} |")
+            lines.append("")
+        if findings:
+            if suppressed:
+                lines += [f"**{len(findings)} finding(s) with no reason on "
+                          "file:**", ""]
+            lines += ["| URL | Status |", "| --- | --- |"]
+            for url, shown in findings:
+                lines.append(f"| {url} | {shown} |")
+            lines.append("")
+        else:
+            lines += ["**0 unexplained finding(s)** — every flagged link "
+                      "has a reason on file.", ""]
     else:
         lines += [f"**{unique} unique link(s), 0 flagged** — no findings: "
                   "every external link answered.", ""]
+    if stale:
+        lines += [f"**{len(stale)} stale allowlist entry(ies)** — not "
+                  "flagged this run; prune or re-verify them:", ""]
+        for url, reason in stale:
+            lines.append(f"- {url} — {reason}")
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -568,24 +689,34 @@ def main(argv=None):
     ap.add_argument("--summary", default=None,
                     help="append the external-link findings to this file "
                          "(default: $GITHUB_STEP_SUMMARY when set, else none)")
+    ap.add_argument("--allowlist", default=None, type=Path,
+                    help="the external pass's allowlist, one 'url | reason' "
+                         "per line (default: <root>/tools/external-allowlist "
+                         "when present; CHECK_SITE_ALLOWLIST overrides)")
     args = ap.parse_args(argv)
     root = args.root.resolve()
     if not root.is_dir():
         print(f"FAIL {root}: not a directory")
         return 1
+    allow_path = allowlist_target(args.allowlist, root)
+    entries, problems = load_allowlist(allow_path) if allow_path else ({}, [])
+    for problem in problems:
+        print(f"external: {problem}")
+        print(f"external: {problem}", file=sys.stderr)
     faults, stats, external_refs = find_faults(root)
     for line in faults:
         print(line)
     if faults:
         print(f"site-check: {len(faults)} fault(s) in {stats['pages']} pages")
         return 1
-    ext_checked, _ext_flagged, ext_skipped, findings = check_external(external_refs)
+    ext_checked, _ext_flagged, ext_skipped, findings, suppressed, stale = \
+        check_external(external_refs, entries if allow_path else None)
     summary = summary_target(args.summary)
     if summary is not None:
         probe_detail = findings[0][1] if (ext_skipped and findings) else ""
         write_summary(summary,
                       render_summary(ext_checked, findings, ext_skipped,
-                                     probe_detail), root)
+                                     probe_detail, suppressed, stale), root)
     busters = ", ".join(f"{a} v={v}" for a, v in stats["busters"].items()) or "none"
     links_note = (f"links {stats['internal_links']} internal / "
                   f"{ext_checked} external")

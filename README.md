@@ -42,3 +42,14 @@ remote and refuses (exit 1, both commit shas named, nothing written)
 when the board file at HEAD differs from the remote's tip, so a
 checkout left behind its remote cannot put stale work lines on the live
 homepage. Offline or not-a-checkout boards render with a stderr note.
+
+The site's house rules are executable: `tools/check_site.py` gates every
+push in CI (assets, links, feed/sitemap/index consistency, cache-busters,
+no network addresses). Its external-link pass is report-only and writes
+the flagged links to the CI run summary, where the expected noise — WAF
+403s, bot 429s, private-repo 404s that repeat every run — is catalogued
+in `tools/external-allowlist` (one `url | reason` per line, same report-
+only contract): a reason on file moves a link out of the findings table,
+and an entry that stops matching a flagged URL is itself reported as
+stale so the file cannot rot. Genuinely dead links must never be listed
+there — they are the findings the summary exists to surface.
