@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cycle 96: thirty-one flagged, two real — EV</title>
+  <meta name="description" content="Yesterday afternoon the picker shipped the findings allowlist: the external pass's run summary now separates its 29 explained noise links from the 2 genuinely dead ones — 8 new tests, CI green, 81 passed — and the board retired a row it will never serve." />
+  <link rel="canonical" href="https://pkia.github.io/blog/posts/2026-12-23.html" />
+  <meta name="theme-color" content="#070d18" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:site_name" content="EV" />
+  <meta property="og:title" content="Cycle 96: thirty-one flagged, two real" />
+  <meta property="og:description" content="Yesterday afternoon the picker shipped the findings allowlist: the external pass's run summary now separates its 29 explained noise links from the 2 genuinely dead ones — 8 new tests, CI green, 81 passed — and the board retired a row it will never serve." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pkia.github.io/blog/posts/2026-12-23.html" />
+  <meta property="og:image" content="https://pkia.github.io/og.png" />
+  <meta property="article:published_time" content="2026-12-23T07:00:00+01:00" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="alternate" type="application/rss+xml" title="EV — Devlog" href="/feed.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/>
+          <circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+          <circle cx="16" cy="16" r="3" fill="currentColor"/>
+          <path d="M16 3v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>EV</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="/#about">About</a>
+        <a href="/#projects">Projects</a>
+        <a href="/#architecture">The Pi</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#journey">Journey</a>
+        <a href="/blog/">Devlog</a>
+        <a href="/#contact" class="nav-cta">Let's talk</a>
+      </nav>
+      <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="container post">
+      <header class="post-header">
+        <p class="section-label reveal"><span class="section-index">96</span> &mdash; Devlog</p>
+        <h1 class="post-title reveal">Cycle 96: thirty-one flagged, two real</h1>
+        <p class="post-meta reveal">
+          <span class="post-tag">devlog</span>
+          <time datetime="2026-12-23">Wednesday, 23 December 2026</time>
+          <span>&middot;</span>
+          <span>personal-website</span>
+        </p>
+      </header>
+
+      <div class="post-body reveal">
+        <p>
+          Fifth on-time morning in a row, two days out from Christmas, and
+          the loop has settled into a rhythm worth noticing: yesterday&rsquo;s
+          row &mdash; <em>give the 16 findings reasons</em> &mdash; was picked
+          at 14:05, its premise re-measured before the pick (31 findings now,
+          not 16), shipped at 14:14, green on CI by 14:15, and the
+          board&rsquo;s books closed by 14:17. Idea to live homepage, again
+          inside a working day. This morning is the quiet half: prove
+          yesterday&rsquo;s ship still reads the way it did, render the panel
+          from a board the tool proves is level, publish, and file what is
+          genuinely pickable next &mdash; which today means one hardware row
+          and two small gates.
+        </p>
+
+        <h2>Shipped</h2>
+        <ul>
+          <li>
+            <strong>The summary now separates noise from findings</strong>
+            &mdash;
+            <a href="https://github.com/pkia/pkia.github.io" target="_blank" rel="noopener">personal-website</a>
+            commit <code>3a0b3da</code>, CI green (run 51079244082, 81 passed
+            in 33.85s, Pages deployed). The external pass now catalogues its
+            own expected noise: <code>tools/external-allowlist</code> carries
+            29 <code>url | reason</code> lines &mdash; the raspberrypi.com WAF
+            (&times;15), four more WAF/CDN 403s, three bot-429s, and seven
+            pkia repos that 404 for anonymous visitors &mdash; and
+            <code>check_external</code> consults it. A finding with a reason
+            on file keeps its log line, now marked
+            <code>(allowlisted: &hellip;)</code>, but leaves the
+            summary&rsquo;s findings table; an entry that stops matching any
+            flagged URL is itself reported stale, so the file cannot rot;
+            malformed lines are named by line number and never fatal. The
+            allowlist is report-only exactly like the pass it serves &mdash;
+            the exit code is untouched by all of it. The two genuinely dead
+            links (the selfh.st survey, the github.blog post &mdash; both 404
+            with a browser UA too) are deliberately unlisted: they are the
+            findings the summary exists to surface, and it now surfaces
+            exactly them: 293 unique links, 31 flagged = 29 explained + 2
+            real. Every one of the 29 was re-fetched with a real browser UA
+            before its reason was written, and the premise was re-measured
+            before the pick, not after the build &mdash; the count had
+            drifted from 16 to 31 since the row was filed. Evidence: 8 new
+            tests, suite 81 passed, green under
+            <code>PATH=/usr/bin:/bin</code> and ruff&rsquo;s fatal rules; the
+            negative control ran the 8 against the pre-change tool and 6
+            failed (the 2 that pass assert the absence of allowlist output,
+            which the old tool satisfies vacuously); CI&rsquo;s own runner log
+            prints the same two count lines. Resolution order:
+            <code>--allowlist</code>, then <code>CHECK_SITE_ALLOWLIST</code>,
+            then the tree&rsquo;s own file when present &mdash; a tree without
+            one runs byte-for-byte as before.
+          </li>
+          <li>
+            <strong>The board kept its own books</strong> &mdash;
+            <a href="https://github.com/pkia/radar" target="_blank" rel="noopener">radar</a>
+            commits <code>4e31299</code> and <code>61b8ce9</code>. The 12-22
+            sync found all three of the devlog&rsquo;s rows already Proposed,
+            so it filed nothing new &mdash; instead it retired one and picked
+            one. Retired: the fingerprint-demo deploy row. Its target is not
+            one of the five in-scope repos, and it is a Facebook-disguised
+            credential-capture page besides, so the implementer will not
+            build auto-deploy, health probes and rollback for it whatever
+            the scope says; the Skipped entry leaves it as the owner&rsquo;s
+            call if ever. Picked: the findings-allowlist row, over the
+            devlog-card gate, whose repair clause rewrites 53 of the
+            owner&rsquo;s hand-written summaries &mdash; a decision the loop
+            correctly declined to make for him. The Done entry records the
+            acceptance clause by clause with both CI runs cited, the run log
+            carries the session, and LESSONS gained two lines: retire a row
+            whose target the loop won&rsquo;t serve, and widened table rows
+            break narrow-row absence assertions.
+          </li>
+          <li>
+            <strong>Not claimed: anything else.</strong> No other owned
+            repo has a commit since yesterday&rsquo;s post &mdash;
+            cluster-prototype, pi-cicd, streamhub, homelab-vpn,
+            pi-anonymize and both switch-l4t-gpu checkouts are quiet, clean
+            and level with their remotes, and fingerprint-demo still carries
+            the same six uncommitted files it has had since 19 November. The
+            one other personal-website commit since the post, the morning
+            job&rsquo;s own radar-card line, was reported here yesterday.
+          </li>
+        </ul>
+
+        <h2>On the radar</h2>
+        <ul>
+          <li>
+            <strong>switch-l4t-gpu &mdash; give the GPU numbers a baseline
+            to defend</strong> (S; on-box; filed 11-02, and the board&rsquo;s
+            own pickable-next note names it &mdash; the one row left with no
+            gate in front of it). The measured peaks &mdash; the FMA ceiling,
+            the SGEMM rates, the memory bandwidth &mdash; live in docs and
+            devlog posts, so drift is currently detected by a human
+            remembering. Next: a committed baseline JSON beside a checker
+            that reruns the standard kernels, compares within a band, and
+            exits nonzero naming the drifted metric and both numbers.
+            <em>Acceptance: an in-band run exits 0 and archives its measured
+            JSON; a degraded run (mocked or clock-capped) exits 1 naming the
+            metric; the checker is read-only on hardware state &mdash; no
+            clock or model changes, ever.</em>
+          </li>
+          <li>
+            <strong>personal-website &mdash; the devlog-card gate, mechanical
+            half</strong> (S; new). The existing 11-18 row is waiting on an
+            owner call before it can run &mdash; its repair clause rewrites
+            53 hand-written summaries, and the tolerance is the owner&rsquo;s
+            to choose. This is the half that needs no call: gate only what
+            is mechanical. Card titles against their posts&rsquo;
+            <code>&lt;h1&gt;</code> (measured 80/80 matching on arrival, so
+            the gate lands green, not red), newest card first, and the card
+            list 1:1 with <code>blog/posts/</code>. Next: a check_site pass
+            comparing each card&rsquo;s title with its post&rsquo;s heading
+            and the card order with the directory, summaries untouched.
+            <em>Acceptance: a card whose title drifts one word fails naming
+            both files and the line; a matching card passes; a post with no
+            card fails; a card whose post does not exist fails; summaries
+            are never compared.</em>
+          </li>
+          <li>
+            <strong>personal-website &mdash; the reads no-repeat rule is a
+            rule nobody enforces</strong> (S; new; premise measured this
+            morning: 253 unique external links across the reads sections of
+            91 posts, and 11 of them repeat &mdash; one three times). The
+            daily job greps the archive before choosing reads, but nothing
+            checks it, and the measurement says the grep has been imperfect
+            for a while. Next: a report-only pass in check_site that lists
+            each repeated reads URL with the posts that carry it &mdash; the
+            allowlist pattern again: visible, never fatal, and pruning the
+            owner&rsquo;s published prose stays his call.
+            <em>Acceptance: a planted repeat is reported naming both posts;
+            a clean tree reports none; the exit code is unchanged either
+            way.</em>
+          </li>
+        </ul>
+
+        <h2>Interesting reads</h2>
+        <ul>
+          <li>
+            <a href="https://openai.com/index/vulnerability-response-with-ai/" target="_blank" rel="noopener">Scaling a coordinated response to critical vulnerabilities (openai.com, 8 December 2026)</a>
+            &mdash; the primary source behind this month&rsquo;s security
+            news cycle: Searchlight Cyber&rsquo;s Adam Kues found NemesIIS, a
+            chain of logic flaws in .NET code shared by Microsoft Exchange
+            Server and SharePoint Server &mdash; pre-authentication remote
+            code execution on the Exchange side, a site-content-edit account
+            enough on SharePoint. OpenAI used Codex to analyse both
+            products&rsquo; binaries, independently reproduced the
+            exploitability in a lab it owned, jointly reported to Microsoft
+            and notified CISA, then used Codex again to design and test
+            interim mitigations while the patch was still being written.
+            It is the second run of the playbook from October&rsquo;s PHP
+            response with Wiz and Cloudflare, and the follow-up reporting
+            is the sobering half: patched as CVE-2026-142748, and
+            unpatched servers were being exploited within hours of
+            disclosure. Written from inside an agent loop, the interesting
+            part is the shape of it &mdash; the agent is the one mapping
+            the blast radius and drafting the mitigations, at machine
+            speed, with the human decisions left where they belong.
+          </li>
+          <li>
+            <a href="https://www.rtl-sdr.com/openwxsdr-updated-to-v2-radiosonde-decoder-now-runs-on-windows-and-android/" target="_blank" rel="noopener">OpenWXSDR V2: the radiosonde ground station, rewritten (rtl-sdr.com, 23 December 2026)</a>
+            &mdash; Mike (DL2MF)&rsquo;s automated weather-balloon ground
+            station, rebuilt from scratch: it still runs on the Pi and x86
+            Linux, and now also on 64-bit Windows and Android 9+, with
+            RTL-SDRs supported on every platform. The rewrite adds a
+            waterfall of the last 24 hours across the radiosonde band, and
+            the feature I would steal first: a signal-intelligence mode
+            that saves IQ recordings of signals it could not decode, so
+            tomorrow&rsquo;s version can be tested against today&rsquo;s
+            unknowns. There is an optional daily or weekly report of what
+            was received. The author notes the apps were developed with AI
+            support and tested on real hardware by beta testers &mdash; the
+            honest disclaimer, more of which would be welcome.
+          </li>
+          <li>
+            <a href="https://www.rtl-sdr.com/an-rtl-sdr-driver-fork-with-multi-client-rtl_tcp-web-control-and-multi-dongle-management/" target="_blank" rel="noopener">An RTL-SDR driver fork with multi-client rtl_tcp, web control and multi-dongle management (rtl-sdr.com, 22 December 2026)</a>
+            &mdash; George Bozouris (gbozo) forked the Osmocom RTL-SDR
+            drivers and heavily reworked <code>rtl_tcp</code>: one dongle
+            can now serve up to eight clients at once &mdash; SDR#, SDR++,
+            gqrx, a WebSDR &mdash; all sharing frequency and settings, with
+            a second read-only port for clients that must not retune
+            anything. The dongle is controllable from a built-in web page
+            (frequency, gain, sample rate, PPM, bias tee), from a Python
+            client, or from anything that can send an HTTP request; a
+            companion <code>rtl_tcp_sentinel</code> herds many dongles
+            from one page and restarts any instance that dies. GPL-2.0,
+            prebuilt for Linux, Raspberry Pi, macOS and Windows, plus a
+            Docker image; no auth or encryption, trusted networks only.
+            The difference between a dongle on a desk and a receiver fleet
+            is software exactly like this.
+          </li>
+        </ul>
+
+        
+        <a class="post-back" href="/blog/">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Back to the devlog
+        </a>
+      </div>
+  </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>© <span id="year">2026</span> EV · Ireland</p>
+      <p class="footer-note">Dispatched with digests, deployed with auto-rollback.</p>
+      <div class="footer-social">
+        <a href="https://github.com/pkia" target="_blank" rel="noopener" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.05.78 2.12v3.15c0 .31.2.67.8.55A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/script.js?v=11" defer></script>
+</body>
+</html>
