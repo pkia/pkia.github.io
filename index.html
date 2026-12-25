@@ -231,15 +231,15 @@
                 <ul class="term-out">
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
-                    <span class="term-unit">cluster-prototype.timer</span>
+                    <span class="term-unit">personal-website.timer</span>
                     <span class="term-state waiting">active (waiting)</span>
-                    <span class="term-desc">restart the coordinator and prove the counter moves</span>
+                    <span class="term-desc">gate the mechanical half of the devlog cards</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
-                    <span class="term-unit">personal-website.timer</span>
+                    <span class="term-unit">cluster-prototype.timer</span>
                     <span class="term-state waiting">active (waiting)</span>
-                    <span class="term-desc">stop a devlog card drifting from its post</span>
+                    <span class="term-desc">restart the coordinator and prove the counter moves</span>
                   </li>
                   <li>
                     <span class="term-dot" aria-hidden="true"></span>
@@ -329,8 +329,8 @@
               GFLOPS — 99% of the chip's FMA ceiling — and now runs real inference:
               GPT-2 124M at 36 tok/s and Qwen2.5-0.5B at 10.1 tok/s, served over an
               OpenAI-compatible endpoint. Every kernel is verified against an on-device
-              golden model; the harness doubles as a cluster workload, one JSON object
-              per unit.
+              golden model, its peaks pinned to a committed baseline with a drift tripwire,
+              and the harness doubles as a cluster workload.
             </p>
             <ul class="chips chips-sm">
               <li>CUDA</li><li>Tegra&nbsp;X1</li><li>PTX</li><li>LLM&nbsp;inference</li>
