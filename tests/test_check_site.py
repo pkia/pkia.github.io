@@ -60,13 +60,17 @@ def sitemap_xml(names):
     return "\n".join(lines)
 
 
+def post_title(name):
+    return f"Title {name}"
+
+
 def blog_index(cards):
     lines = ['<!DOCTYPE html>', '<html lang="en">', '<head>',
              '  <link rel="stylesheet" href="/styles.css?v=3" />',
              '</head>', '<body>', '  <div id="post-list">']
     for name in cards:
         lines.append(f'    <article class="post-card"><h2>'
-                     f'<a href="/blog/posts/{name}">{name}</a></h2>'
+                     f'<a href="/blog/posts/{name}">{post_title(name)}</a></h2>'
                      f'</article>')
     lines += ["  </div>", "</body>", "</html>", ""]
     return "\n".join(lines)
@@ -86,7 +90,8 @@ def make_site(root, posts=("2026-11-02.html", "2026-11-01.html"),
         "User-agent: *\nAllow: /\n\n"
         f"Sitemap: {BASE}/sitemap.xml\n")
     for i, name in enumerate(posts):
-        (root / "blog" / "posts" / name).write_text(page(f"<p>post {i}</p>"))
+        (root / "blog" / "posts" / name).write_text(
+            page(f"<h1>{post_title(name)}</h1><p>post {i}</p>"))
     (root / "feed.xml").write_text(feed_xml(feed or posts))
     (root / "sitemap.xml").write_text(sitemap_xml(
         sitemap or ["/", "/blog/"] + [f"/blog/posts/{p}" for p in posts]))
@@ -215,6 +220,62 @@ def test_index_missing_card(site):
     r = run(site)
     assert r.returncode == 1
     assert "2026-11-01.html has no index card" in r.stdout
+
+
+def test_card_title_drift_one_word_fails_naming_both_files_and_line(site):
+    idxp = site / "blog" / "index.html"
+    idxp.write_text(idxp.read_text().replace(
+        ">Title 2026-11-02.html<", ">Title 2026-11-03.html<"))
+    r = run(site)
+    assert r.returncode == 1
+    assert re.search(
+        r"FAIL blog/index\.html:8 index: card title "
+        r"'Title 2026-11-03\.html' for blog/posts/2026-11-02\.html does not "
+        r"match <h1> at blog/posts/2026-11-02\.html:\d+ "
+        r"\('Title 2026-11-02\.html'\)", r.stdout)
+
+
+def test_card_title_matches_h1_across_markup_and_whitespace(site):
+    idxp = site / "blog" / "index.html"
+    idxp.write_text(idxp.read_text().replace(
+        ">Title 2026-11-02.html<",
+        ">Title\n              &amp; 2026-11-02.html<"))
+    p = site / "blog" / "posts" / "2026-11-02.html"
+    p.write_text(page("<h1>Title <em>&amp; 2026-11-02.html</em></h1>"
+                      "<p>post 0</p>"))
+    r = run(site)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_card_summary_is_never_compared(site):
+    idxp = site / "blog" / "index.html"
+    idxp.write_text(idxp.read_text().replace(
+        "</h2></article>",
+        "</h2><p>Hand-written summary, nothing like the post.</p></article>"))
+    p = site / "blog" / "posts" / "2026-11-02.html"
+    p.write_text(p.read_text().replace(
+        "</head>", '<meta name="description" content="another summary"></head>'))
+    r = run(site)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_card_for_nonexistent_post_fails(site):
+    (site / "blog" / "index.html").write_text(blog_index(
+        ["2026-11-02.html", "2026-11-01.html", "2026-10-31.html"]))
+    r = run(site)
+    assert r.returncode == 1
+    assert re.search(
+        r"FAIL blog/index\.html:\d+ index: card names "
+        r"blog/posts/2026-10-31\.html, which does not exist", r.stdout)
+
+
+def test_card_post_without_h1_fails(site):
+    p = site / "blog" / "posts" / "2026-11-01.html"
+    p.write_text(page("<p>no heading here</p>"))
+    r = run(site)
+    assert r.returncode == 1
+    assert "has no <h1> to compare" in r.stdout
+    assert "blog/posts/2026-11-01.html" in r.stdout
 
 
 def test_cache_buster_drift(site):

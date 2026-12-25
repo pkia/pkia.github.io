@@ -44,8 +44,10 @@ This script runs the gates instead:
               exactly one <item> (link or guid), every item maps to a post
   sitemap     sitemap.xml carries every post exactly once and only lists
               pages that resolve to real files
-  index       blog/index.html cards are newest-first and card every post
-              exactly once
+  index       blog/index.html cards are newest-first, card every post
+              exactly once, name only posts that exist, and each card's
+              title matches its post's <h1> (whitespace/HTML-normalised;
+              summaries are never compared — they are hand-written prose)
   busters     styles.css / script.js carry the same ?v= cache-buster on
               every page that references them (and always a buster)
   addresses   no LAN/tailnet IP literals, no .ts.net hostnames and no
@@ -64,6 +66,7 @@ them).
 """
 
 import argparse
+import html
 import http.client
 import os
 import re
@@ -599,9 +602,26 @@ def find_faults(root):
     # ---- gate: blog index newest-first, every post carded once -----------
     idx_path = root / INDEX_FILE
     idx = idx_path.read_text(encoding="utf-8") if idx_path.is_file() else ""
-    cards = []
-    for m in re.finditer(r'href="/blog/posts/([^"]+)"', idx):
-        cards.append((line_of(idx, m.start()), m.group(1)))
+    cards = []          # (line, post name)
+    title_cards = []    # (line, post name, card title text)
+    for m in re.finditer(r'<article class="post-card[^"]*">(.*?)</article>',
+                         idx, re.S):
+        block = m.group(1)
+        base_line = line_of(idx, m.start())
+        link = re.search(
+            r'<h2[^>]*>\s*<a href="/blog/posts/([^"]+)"[^>]*>(.*?)</a>\s*</h2>',
+            block, re.S)
+        if link is None:
+            # an article without the standard heading still counts as a
+            # card for ordering/coverage (its post link is still a card)
+            for lm in re.finditer(r'href="/blog/posts/([^"]+)"', block):
+                line = base_line + block.count("\n", 0, lm.start())
+                cards.append((line, lm.group(1)))
+            continue
+        line = base_line + block.count("\n", 0, link.start())
+        name = link.group(1)
+        cards.append((line, name))
+        title_cards.append((line, name, link.group(2)))
     prev_date = None
     for line, name in cards:
         date = name[:10]
@@ -617,6 +637,27 @@ def find_faults(root):
         if card_names.count(name) > 1:
             fault("index", INDEX_FILE, first_line,
                   f"post {name} carded more than once")
+    for line, name, raw_title in title_cards:
+        post_path = root / POSTS_DIR / name
+        if name not in posts or not post_path.is_file():
+            fault("index", INDEX_FILE, line,
+                  f"card names {POSTS_DIR}/{name}, which does not exist")
+            continue
+        post_text = post_path.read_text(encoding="utf-8", errors="replace")
+        h1 = re.search(r"<h1[^>]*>(.*?)</h1>", post_text, re.S)
+        if h1 is None:
+            fault("index", INDEX_FILE, line,
+                  f"card for {POSTS_DIR}/{name} has no <h1> to compare in "
+                  f"{POSTS_DIR}/{name}")
+            continue
+        card_title = normalise_text(raw_title)
+        post_title = normalise_text(h1.group(1))
+        if card_title != post_title:
+            h1_line = line_of(post_text, h1.start())
+            fault("index", INDEX_FILE, line,
+                  f"card title {card_title!r} for {POSTS_DIR}/{name} does "
+                  f"not match <h1> at {POSTS_DIR}/{name}:{h1_line} "
+                  f"({post_title!r})")
 
     # ---- gate: uniform cache-busters --------------------------------------
     busters = {}   # asset -> {version: count}
@@ -680,6 +721,13 @@ def find_faults(root):
 
 def rel(root, path):
     return Path(path).relative_to(root).as_posix()
+
+
+def normalise_text(fragment):
+    """HTML fragment -> comparable text: tags stripped, entities decoded,
+    all whitespace collapsed to single spaces."""
+    text = re.sub(r"<[^>]+>", "", fragment)
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
 def main(argv=None):
