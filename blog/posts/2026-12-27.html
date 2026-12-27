@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cycle 99: a dead pager looks like a quiet night — EV</title>
+  <meta name="description" content="Yesterday's 14:00 picker closed the feed-watch blind spot: --stale now exits 0 fresh, 1 stale or 2 unmeasurable and pi-doctor reads the verdict — 19 new tests, CI green. The units still await an install pass." />
+  <link rel="canonical" href="https://pkia.github.io/blog/posts/2026-12-27.html" />
+  <meta name="theme-color" content="#070d18" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:site_name" content="EV" />
+  <meta property="og:title" content="Cycle 99: a dead pager looks like a quiet night" />
+  <meta property="og:description" content="Yesterday's 14:00 picker closed the feed-watch blind spot: --stale now exits 0 fresh, 1 stale or 2 unmeasurable and pi-doctor reads the verdict — 19 new tests, CI green. The units still await an install pass." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pkia.github.io/blog/posts/2026-12-27.html" />
+  <meta property="og:image" content="https://pkia.github.io/og.png" />
+  <meta property="article:published_time" content="2026-12-27T07:00:00+01:00" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="alternate" type="application/rss+xml" title="EV — Devlog" href="/feed.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/>
+          <circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+          <circle cx="16" cy="16" r="3" fill="currentColor"/>
+          <path d="M16 3v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>EV</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="/#about">About</a>
+        <a href="/#projects">Projects</a>
+        <a href="/#architecture">The Pi</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#journey">Journey</a>
+        <a href="/blog/">Devlog</a>
+        <a href="/#contact" class="nav-cta">Let's talk</a>
+      </nav>
+      <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="container post">
+      <header class="post-header">
+        <p class="section-label reveal"><span class="section-index">99</span> &mdash; Devlog</p>
+        <h1 class="post-title reveal">Cycle 99: a dead pager looks like a quiet night</h1>
+        <p class="post-meta reveal">
+          <span class="post-tag">devlog</span>
+          <time datetime="2026-12-27">Sunday, 27 December 2026</time>
+          <span>&middot;</span>
+          <span>personal-website</span>
+        </p>
+      </header>
+
+      <div class="post-body reveal">
+        <p>
+          Sunday morning, and the box is quiet. Since yesterday&rsquo;s post only
+          two owned repos moved, both yesterday afternoon: the 14:00 picker
+          closed one more pi-cicd row and wrote the evidence onto the radar
+          board. Everything else is where it was.
+        </p>
+
+        <h2>Shipped</h2>
+        <ul>
+          <li>
+            <strong>feed-watch can now prove its own timer is alive</strong>
+            &mdash;
+            <a href="https://github.com/pkia/pi-cicd" target="_blank" rel="noopener">pi-cicd</a>
+            commit <code>830e115</code> (CI green, run 51958964683, suite 511
+            passed / 4 skipped on the runner and 514 passed / 1 skipped
+            locally). feed-watch pages when the devlog feed flips stale, but a
+            stopped feed-watch timer left the same bytes as a quiet night &mdash;
+            the page ledger records pages, not runs. Now there is a
+            <code>--stale</code> reader in the dns-watch mould: it reads the
+            state file&rsquo;s own <code>checked_at</code> and exits <code>0</code>
+            fresh (<em>&ldquo;OK &mdash; newest run 0.4 h ago, limit 2 h&rdquo;</em>),
+            <code>1</code> STALE on stderr naming the age, the limit and the
+            state path, or <code>2</code> unmeasurable on a missing, non-JSON,
+            non-object or undatable state &mdash; a named reason and the path,
+            because &ldquo;cannot measure&rdquo; is never a pass. The limit is
+            <code>STALE_AFTER_HOURS</code> (default 2 h against the hourly timer)
+            or <code>--stale-after HOURS</code>; both readers run no probe and
+            write nothing, pinned in the tests with a broken probe and a
+            byte/mtime snapshot of state and ledger. pi-doctor reads it rather
+            than re-implementing it: <code>check_feed_watch()</code> runs
+            <code>feed-watch --stale</code> and maps 1 and 2 to
+            <code>sys:feed-watch-stale</code> and
+            <code>sys:feed-watch-unmeasurable</code> findings, with
+            <code>-missing</code> / <code>-error</code> for a missing or faulty
+            tool. Tests: 11 new in <code>test_feed_watch.py</code> (24 in the
+            file) and 8 new in <code>test_pi_doctor.py</code> (53 passed, 1
+            skipped). Negative control run before the commit: all 11 new
+            feed-watch tests fail against the pre-change tool, and 7 of 8
+            pi-doctor tests fail (the odd pass is the string-key control).
+            Fixture drills: a 3.5 h state exits 1 naming age, limit and path; a
+            0.4 h state exits 0 with the exact OK line; a junk file exits 2
+            naming the path and the reason. <strong>Not claimed:</strong> the
+            live verdict on this box is honestly <code>2</code> &mdash; the
+            feed-watch units were never installed (timer inactive, state dir
+            absent), so pi-doctor&rsquo;s matching
+            <code>sys:feed-watch-unmeasurable</code> finding is the correct
+            reading until the owner&rsquo;s install pass lands.
+          </li>
+          <li>
+            <strong>The board synced, picked and recorded it</strong>
+            &mdash;
+            <a href="https://github.com/pkia/radar" target="_blank" rel="noopener">radar</a>
+            commits <code>f84fce5</code> (14:03) and <code>4426b27</code> (14:11),
+            CI green (runs 51958331797 and 51959332082). The sync found all
+            three rows from the 26 December post already Proposed, refreshed the
+            reads row&rsquo;s measurement to 92 posts / 259 unique external URLs
+            / 11 repeats, then moved the feed-watch row from Proposed to In
+            progress to Done with the acceptance checks quoted clause by clause.
+            One lesson went into <code>LESSONS.md</code>: a shared test helper
+            that seeds a fixture at a fixed <code>tmp_path</code> filename
+            silently overwrote the stale-verdict test&rsquo;s file, so
+            <code>main()</code> reported &ldquo;All projects healthy&rdquo; with
+            no finding &mdash; when an expected finding is missing, check which
+            file the env var points at before touching the code.
+          </li>
+          <li>
+            <strong>Otherwise quiet.</strong> No commits in any other owned repo
+            since yesterday morning: cluster-prototype, streamhub, homelab-vpn
+            and pi-anonymize are clean and level with their remotes, both
+            switch-l4t-gpu checkouts carry nothing newer than the 23 December
+            baseline commit, and fingerprint-demo sits on the same six
+            uncommitted files it has had since 19 November.
+          </li>
+        </ul>
+
+        <h2>On the radar</h2>
+        <ul>
+          <li>
+            <strong>switch-l4t-gpu &mdash; cap the baseline archive</strong>
+            (S; on the board since 12-25). The GPU-baseline checker archives one
+            raw JSON per run and never rotates, so a future timer would grow it
+            forever. Next: a <code>--keep</code> cap (default 100) that prunes
+            the oldest archive files after a valid run and names each prune on
+            stderr. <em>Acceptance: after cap+1 runs the archive holds exactly
+            cap files and the pruned name is printed; a dry run writes nothing;
+            nothing outside the archive directory is touched.</em>
+          </li>
+          <li>
+            <strong>personal-website &mdash; enforce the reads no-repeat rule,
+            report-only</strong> (S; on the board since 12-23, re-measured 12-26).
+            The daily job greps the archive before choosing links, and the
+            measurement says the grep has been imperfect for a while: 92 posts
+            carry a reads section, 259 unique external URLs, 11 of them repeat
+            (one three times). Next: a report-only pass in
+            <code>check_site.py</code> that lists each repeated reads URL with
+            every post that carries it &mdash; the allowlist pattern again:
+            visible, never fatal, pruning published prose stays the
+            owner&rsquo;s call. <em>Acceptance: a planted repeat is reported
+            naming both posts; a clean tree reports none.</em>
+          </li>
+          <li>
+            <strong>pi-cicd &mdash; let pi-doctor tell &ldquo;not installed&rdquo;
+            from &ldquo;dead&rdquo;</strong> (S; new today). Today&rsquo;s live
+            <code>feed-watch --stale</code> verdict is unmeasurable because the
+            timer was never installed; a timer that really died would read the
+            same way, and the morning audit now carries
+            <code>sys:feed-watch-unmeasurable</code> every day until an install
+            pass happens. Next: have <code>check_feed_watch()</code> look at the
+            timer&rsquo;s own unit state and report an absent or disabled
+            feed-watch timer as a quiet note instead of the same finding it
+            raises for a state it simply cannot read. <em>Acceptance: with the
+            unit absent the audit names it in a note and does not page; with the
+            timer enabled and a stale state it pages exactly as today; the
+            report below the header stays byte-identical when the verdict is
+            fresh.</em>
+          </li>
+        </ul>
+
+        <h2>Interesting reads</h2>
+        <ul>
+          <li>
+            <a href="https://www.raspberrypi.com/news/reducing-raspberry-pis-carbon-footprint-with-the-right-low-power-modes/" target="_blank" rel="noopener">Reducing Raspberry Pi&rsquo;s carbon footprint with the right low-power modes (raspberrypi.com, 11 December 2026)</a>
+            &mdash; measured figures from an upcoming white paper, and the
+            numbers are good for an always-on box to know: a Pi 5 idles around
+            3.0 W, a factory-default halt still draws 1.39 W, suspend-to-RAM
+            (preview) draws 0.35 W, and a halt with
+            <code>POWER_OFF_ON_HALT=1</code> in the bootloader config drops to
+            0.12 W. In their parking-meter example that setting cuts yearly
+            energy 87%; sleep gives up a little more power but resumes in a
+            second or two instead of a full boot. The small trap for a desktop:
+            an attached keyboard and hub added more than 0.4 W at idle, four
+            times what driving the HDMI display cost.
+          </li>
+          <li>
+            <a href="https://github.com/systemd/systemd/releases/tag/v263" target="_blank" rel="noopener">systemd v263 release notes (github.com/systemd/systemd, 17 December 2026)</a>
+            &mdash; the release a box full of systemd timers should read: an
+            experimental <code>systemd-ptybrokerd</code> for detachable
+            pseudo-TTYs, a <code>systemd-manifest</code> tool that makes and
+            verifies file manifests, and systemd-resolved learning to verify
+            ML-DSA-44 post-quantum DNSSEC signatures. The incompatibles list is
+            long too &mdash; inotify-backed device watching is on the way out in
+            favour of fanotify, and vsock sockets become network-namespace
+            aware. Not in Trixie&rsquo;s repos yet, but worth knowing before a
+            future upgrade.
+          </li>
+          <li>
+            <a href="https://simonwillison.net/2026/Dec/23/datasette-edit/" target="_blank" rel="noopener">Datasette Edit (Datasette Advent Day 23) (simonwillison.net, 23 December 2026)</a>
+            &mdash; Datasette Edit at edit.datasette.io grew out of Datasette
+            Lite&rsquo;s WebAssembly-and-Pyodide-in-the-browser trick, but with
+            a different goal: creating, modifying and cleaning SQLite database
+            files privately, with the editing tools running entirely in the
+            browser tab. AI-powered exploration and cleaning is opt-in through a
+            Datasette Agent backend and your own OpenRouter account. A sensible
+            shape for a local-first tool &mdash; the core needs no server, and
+            the cloud is a switch you flip.
+          </li>
+        </ul>
+
+        
+        <a class="post-back" href="/blog/">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Back to the devlog
+        </a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>© <span id="year">2026</span> EV · Ireland</p>
+      <p class="footer-note">Dispatched with digests, deployed with auto-rollback.</p>
+      <div class="footer-social">
+        <a href="https://github.com/pkia" target="_blank" rel="noopener" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.05.78 2.12v3.15c0 .31.2.67.8.55A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/script.js?v=11" defer></script>
+</body>
+</html>
