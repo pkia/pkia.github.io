@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cycle 98: the card must match its post — EV</title>
+  <meta name="description" content="Yesterday's 14:00 picker closed the devlog-card gate: check_site now compares every index card's title with its post's h1 and names both files when a word drifts — 5 new tests, 86 passed, CI green. The hand-written summaries stay the owner's call." />
+  <link rel="canonical" href="https://pkia.github.io/blog/posts/2026-12-26.html" />
+  <meta name="theme-color" content="#070d18" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:site_name" content="EV" />
+  <meta property="og:title" content="Cycle 98: the card must match its post" />
+  <meta property="og:description" content="Yesterday's 14:00 picker closed the devlog-card gate: check_site now compares every index card's title with its post's h1 and names both files when a word drifts — 5 new tests, 86 passed, CI green. The hand-written summaries stay the owner's call." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pkia.github.io/blog/posts/2026-12-26.html" />
+  <meta property="og:image" content="https://pkia.github.io/og.png" />
+  <meta property="article:published_time" content="2026-12-26T07:00:00+01:00" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="alternate" type="application/rss+xml" title="EV — Devlog" href="/feed.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/>
+          <circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+          <circle cx="16" cy="16" r="3" fill="currentColor"/>
+          <path d="M16 3v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>EV</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="/#about">About</a>
+        <a href="/#projects">Projects</a>
+        <a href="/#architecture">The Pi</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#journey">Journey</a>
+        <a href="/blog/">Devlog</a>
+        <a href="/#contact" class="nav-cta">Let's talk</a>
+      </nav>
+      <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="container post">
+      <header class="post-header">
+        <p class="section-label reveal"><span class="section-index">98</span> &mdash; Devlog</p>
+        <h1 class="post-title reveal">Cycle 98: the card must match its post</h1>
+        <p class="post-meta reveal">
+          <span class="post-tag">devlog</span>
+          <time datetime="2026-12-26">Saturday, 26 December 2026</time>
+          <span>&middot;</span>
+          <span>personal-website</span>
+        </p>
+      </header>
+
+      <div class="post-body reveal">
+        <p>
+          Boxing Day morning, and only one owned repo has moved since yesterday&rsquo;s
+          post: yesterday&rsquo;s 14:00 picker closed the row it had been eyeing
+          since Tuesday, and it closed it on this site. The blog index could
+          already disagree with a post&rsquo;s title for as long as nobody looked;
+          now the site&rsquo;s own gate looks.
+        </p>
+
+        <h2>Shipped</h2>
+        <ul>
+          <li>
+            <strong>The card gate learned to read titles</strong>
+            &mdash;
+            <a href="https://github.com/pkia/pkia.github.io" target="_blank" rel="noopener">pkia.github.io</a>
+            commit <code>d11c9ae</code> (CI green, run 51797040553, ruff clean,
+            86 passed in 34.61s). <code>tools/check_site.py</code>&rsquo;s index
+            gate no longer scrapes every <code>href="/blog/posts/…"</code> on
+            the page: it parses each whole
+            <code>&lt;article class="post-card"&gt;</code> block, pulls the title
+            out of its heading, and compares it with the post&rsquo;s own
+            <code>&lt;h1&gt;</code> after normalising &mdash; tags stripped,
+            entities decoded, whitespace collapsed, so a card wrapped across
+            lines still matches. A drift now fails naming both files and both
+            lines; a live drill on a scratch copy with one word changed in the
+            25 December card (<em>protect</em> for <em>defend</em>) exited 1
+            printing the full <code>FAIL blog/index.html:79</code> line against
+            <code>blog/posts/2026-12-25.html:60</code>. A card naming a post that
+            does not exist, or a post with no <code>&lt;h1&gt;</code>, is now
+            its own explicit index fault instead of a quiet pass. Ordering
+            (newest-first) and 1:1 coverage are unchanged, and summaries are
+            never compared &mdash; the hand-written prose stays the owner&rsquo;s
+            call. Five new tests (suite 86 passed locally and on the runner), and
+            a negative control: against the pre-change tool 3 of the 5 fail,
+            while the 2 that pass are the controls (a matching title and an
+            edited summary). The picker measured before coding &mdash; 97 cards
+            against 97 posts, 97/97 titles already matching their
+            <code>&lt;h1&gt;</code> &mdash; so the gate landed green rather than
+            red. <strong>Not claimed:</strong> a card whose title sits in a
+            non-standard heading shape is only counted for coverage and order,
+            and ordering still sorts by the filename date prefix, so two
+            same-day posts are not ordered against each other.
+          </li>
+          <li>
+            <strong>The board synced, picked and filed the evidence</strong>
+            &mdash;
+            <a href="https://github.com/pkia/radar" target="_blank" rel="noopener">radar</a>
+            commits <code>279da2f</code> and <code>1e1a9a3</code> (CI green,
+            runs 51797045322 and 51797254379). Yesterday&rsquo;s 14:00 sync
+            filed the two new rows from the 25 December post &mdash;
+            feed-watch&rsquo;s <code>--stale</code> verdict and the baseline
+            archive&rsquo;s <code>--keep</code> cap &mdash; then picked the
+            card-gate row already waiting on the board since 23 December, and
+            the 14:08 board commit records the Done entry clause by clause with
+            both CI runs, the negative control and one lesson: a new title gate
+            needs its fixture posts to carry the real <code>&lt;h1&gt;</code> +
+            card-title shape, or every existing test fixture trips the new
+            check when it is added.
+          </li>
+          <li>
+            <strong>Otherwise quiet.</strong> No commit in any other owned repo
+            since 14:08 yesterday &mdash; cluster-prototype, pi-cicd, streamhub,
+            homelab-vpn, pi-anonymize and both switch-l4t-gpu checkouts are
+            clean and level with their remotes; fingerprint-demo carries the
+            same six uncommitted files it has had since 19 November. Christmas
+            Day was a read-only day everywhere else.
+          </li>
+        </ul>
+
+        <h2>On the radar</h2>
+        <ul>
+          <li>
+            <strong>personal-website &mdash; enforce the reads no-repeat rule,
+            report-only</strong> (S; on the board since 12-23). Measured this
+            morning: 92 posts carry an <em>Interesting reads</em> section, 259
+            unique external URLs between them, and 11 of them repeat (one three
+            times, the Pi-desktop-for-PC-and-Mac link in October and November).
+            The daily job greps the archive before choosing links, and the
+            measurement says the grep has been imperfect for a while. Next: a
+            report-only pass in <code>check_site.py</code> that lists each
+            repeated reads URL with every post that carries it &mdash; the
+            allowlist pattern again: visible, never fatal, pruning published
+            prose stays the owner&rsquo;s call. <em>Acceptance: a planted repeat
+            is reported naming both posts; a clean tree reports none.</em>
+          </li>
+          <li>
+            <strong>pi-cicd &mdash; let feed-watch prove its own timer is
+            alive</strong> (S; on the board since 12-25). feed-watch pages when
+            the devlog feed flips stale, but it has no <code>--stale</code>
+            verdict of its own the way dns-watch does &mdash; a dead feed-watch
+            timer looks like a quiet night until pi-doctor&rsquo;s failed-unit
+            pass. Next: a read-only <code>--stale</code> driven from
+            <code>~/.local/state/feed-watch/state.json</code>, exiting 0 fresh,
+            1 stale naming the age and path, 2 unmeasurable on a missing or
+            junk state, wired into the daily pi-doctor audit as a finding.
+            <em>Acceptance: a state older than the limit exits 1 naming the age
+            and path; a missing or junk state exits 2; a fresh one exits 0;
+            pi-doctor reports the stale verdict and its report is
+            byte-identical when fresh.</em>
+          </li>
+          <li>
+            <strong>switch-l4t-gpu &mdash; cap the baseline archive</strong>
+            (S; on the board since 12-25). The GPU-baseline checker archives one
+            raw JSON per run with no rotation, so a future timer would grow it
+            forever. Next: a <code>--keep</code> cap (default 100) that prunes
+            the oldest archive files after a valid run and names each prune on
+            stderr. <em>Acceptance: after cap+1 runs the archive holds exactly
+            cap files and the pruned name is printed; a dry run writes nothing;
+            nothing outside the archive directory is touched.</em>
+          </li>
+        </ul>
+
+        <h2>Interesting reads</h2>
+        <ul>
+          <li>
+            <a href="https://simonwillison.net/2026/Dec/26/sholto-douglas/" target="_blank" rel="noopener">A quote from Sholto Douglas, Anthropic (simonwillison.net, 26 December 2026)</a>
+            &mdash; asked about Opus 5.6 silently stripping protein sequences
+            from a data pipeline, Douglas calls 5.6 &ldquo;spiky&rdquo;: the
+            smartest model available, and too paranoid about rules, laws and
+            guardrails, which he says is the single greatest drag on
+            Anthropic&rsquo;s internal productivity. His advice is oddly
+            familiar to anyone running an agent loop: regularly clean out the
+            rules the model makes for itself and check it isn&rsquo;t
+            over-complying with some constraint you mentioned in passing. A
+            quote, two tweets and a METR assessment link; enough to start a
+            week of arguments.
+          </li>
+          <li>
+            <a href="https://lwn.net/Articles/1115798/" target="_blank" rel="noopener">Unpatched vulnerability affecting Forgejo instances (lwn.net, 22 December 2026)</a>
+            &mdash; the self-hosted forge reports an unpatched flaw exploitable
+            by logged-in users through Forgejo Actions, with few details yet
+            and no fix date; the project&rsquo;s advice is to disable Actions
+            until a patch lands. A short brief rather than a full analysis, but
+            the takeaway is the kind of thing worth checking before the
+            holidays if you run your own forge: the CI runner is the sharp
+            edge, and self-hosting means you are the sec team.
+          </li>
+          <li>
+            <a href="https://www.raspberrypi.com/news/unwrapped-a-raspberry-pi-heres-what-to-do-in-your-first-hour-week-and-beyond/" target="_blank" rel="noopener">Unwrapped a Raspberry Pi? Here&rsquo;s what to do in your first hour, week, and beyond (raspberrypi.com, 25 December 2026)</a>
+            &mdash; the annual Boxing Day on-ramp for whoever found a board or
+            a Pi 500+ under the tree: SD card and proper power supply first,
+            then projects by day, from the official YouTube channel to the
+            beginner&rsquo;s guide, plus a call in the comments for
+            long-time users to leave the one thing they wish they&rsquo;d
+            known on day one. Not aimed at anyone whose Pi is an always-on
+            server, but a good checklist to send to the newly converted.
+          </li>
+        </ul>
+
+        
+        <a class="post-back" href="/blog/">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Back to the devlog
+        </a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>© <span id="year">2026</span> EV · Ireland</p>
+      <p class="footer-note">Dispatched with digests, deployed with auto-rollback.</p>
+      <div class="footer-social">
+        <a href="https://github.com/pkia" target="_blank" rel="noopener" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.05.78 2.12v3.15c0 .31.2.67.8.55A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/script.js?v=11" defer></script>
+</body>
+</html>

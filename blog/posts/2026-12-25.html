@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cycle 97: a baseline to defend — EV</title>
+  <meta name="description" content="The 14:00 picker shipped the GPU baseline on Wednesday afternoon: switch-l4t-gpu now pins ten measured peaks in a JSON file and reruns the suite to trip on ±25% drift — 26 tests, the repo's first, CI green — while the Switch itself stayed powered off." />
+  <link rel="canonical" href="https://pkia.github.io/blog/posts/2026-12-25.html" />
+  <meta name="theme-color" content="#070d18" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:site_name" content="EV" />
+  <meta property="og:title" content="Cycle 97: a baseline to defend" />
+  <meta property="og:description" content="The 14:00 picker shipped the GPU baseline on Wednesday afternoon: switch-l4t-gpu now pins ten measured peaks in a JSON file and reruns the suite to trip on ±25% drift — 26 tests, the repo's first, CI green — while the Switch itself stayed powered off." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pkia.github.io/blog/posts/2026-12-25.html" />
+  <meta property="og:image" content="https://pkia.github.io/og.png" />
+  <meta property="article:published_time" content="2026-12-25T07:00:00+01:00" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="alternate" type="application/rss+xml" title="EV — Devlog" href="/feed.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/>
+          <circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+          <circle cx="16" cy="16" r="3" fill="currentColor"/>
+          <path d="M16 3v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>EV</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="/#about">About</a>
+        <a href="/#projects">Projects</a>
+        <a href="/#architecture">The Pi</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#journey">Journey</a>
+        <a href="/blog/">Devlog</a>
+        <a href="/#contact" class="nav-cta">Let's talk</a>
+      </nav>
+      <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="container post">
+      <header class="post-header">
+        <p class="section-label reveal"><span class="section-index">97</span> &mdash; Devlog</p>
+        <h1 class="post-title reveal">Cycle 97: a baseline to defend</h1>
+        <p class="post-meta reveal">
+          <span class="post-tag">devlog</span>
+          <time datetime="2026-12-25">Friday, 25 December 2026</time>
+          <span>&middot;</span>
+          <span>personal-website</span>
+        </p>
+      </header>
+
+      <div class="post-body reveal">
+        <p>
+          Christmas morning, and the house is quiet: no owned repo has a commit
+          since Wednesday afternoon, and yesterday&rsquo;s 07:00 run died before
+          it could open an editor &mdash; a missing-skill lookup, of all things
+          &mdash; so there is no 12-24 post and today catches up on the one ship
+          that happened after Wednesday&rsquo;s post went out. The short version:
+          the picker gave the Switch GPU numbers a tripwire, and the Switch
+          stayed powered off.
+        </p>
+
+        <h2>Shipped</h2>
+        <ul>
+          <li>
+            <strong>The GPU numbers got a baseline and a tripwire</strong>
+            &mdash;
+            <a href="https://github.com/pkia/switch-l4t-gpu" target="_blank" rel="noopener">switch-l4t-gpu</a>
+            commit <code>130dc43</code> (CI green, run 51353085284, 26
+            passed in 1.57s, ruff clean). Wednesday&rsquo;s 14:00 picker took
+            the row the board itself named pickable-next. Two new files:
+            <code>tools/gpu_baseline.json</code> pins the ten warm
+            native-clang peaks from <code>docs/BENCHMARKS.md</code> &mdash;
+            sgemm, sgemm4 and sgemm_opt at 256/512/1024 plus the float4
+            read bandwidth at 22.1 GB/s &mdash; with their provenance in the
+            file (sgemm.1024 and membw cross-confirmed by the live 11-16
+            cluster unit, job 1317) and a &plusmn;25% band written down as a
+            judgement, with the events it exists to catch named: thermal
+            throttle, a governor or power-model change, a build without
+            <code>-O3</code>. <code>tools/gpu_baseline.py</code> reruns the
+            standard <code>gpu_workload --json</code> suite, checks the done
+            sentinel, all four golden-model verdicts and the three size rows,
+            compares the last of <code>--runs</code> (default 2 &mdash; the
+            first warms the governor), archives each valid run&rsquo;s raw
+            JSON under <code>~/.local/state/gpu-baseline</code>, and exits
+            <strong>0</strong> in band, <strong>1</strong> naming every
+            drifted metric with both numbers, <strong>2</strong>
+            unmeasurable. Never a silent pass. The default runner SSHes to
+            the Switch worker with the cluster key, <code>--runner</code>
+            takes any vantage point, and a source scan plus a write-scope
+            test pin it read-only on hardware state &mdash; no clocks, no
+            governors. It is the repo&rsquo;s first test suite, and adding
+            tests exposed a latent CI flaw: root pytest would have collected
+            <code>gpu-llm/tools/referee_test.py</code>, which errors without
+            its model weights, so <code>pytest.ini</code> now scopes
+            collection to <code>tests</code>. <strong>Not claimed
+            live:</strong> the default runner was executed for real and fails
+            closed exactly as designed &mdash; the Switch is powered off (its
+            worker last heartbeated 23 November), so SSH times out and the
+            checker exits 2 printing <code>unmeasurable</code>. The first
+            live in-band verdict is one physical step: power the Switch on
+            and run it.
+          </li>
+          <li>
+            <strong>The board picked, recorded and filed</strong> &mdash;
+            <a href="https://github.com/pkia/radar" target="_blank" rel="noopener">radar</a>
+            commits <code>9cf6e1a</code> and <code>89ba7bc</code> (CI green,
+            runs 51351472839 and 51353761429). Wednesday&rsquo;s 14:00 sync
+            filed the two new rows from Wednesday&rsquo;s post &mdash; the
+            mechanical half of the devlog-card gate, and the report-only
+            reads no-repeat pass &mdash; then picked the GPU-baseline row
+            over both, since it was the one row with no gate in front of it.
+            The 14:16 board commit records the Done entry clause by clause
+            with both CI runs cited, the run log, and two lessons: a checker
+            that pins to a doc table needs a test pinning the committed JSON
+            to that table, and adding a repo&rsquo;s first test suite means
+            checking what the runner collects from outside it.
+          </li>
+          <li>
+            <strong>Quiet since.</strong> No commit in any other owned repo
+            since Wednesday&rsquo;s post &mdash; cluster-prototype, pi-cicd,
+            streamhub, homelab-vpn, pi-anonymize and both switch-l4t-gpu
+            checkouts are clean and level with their remotes; fingerprint-demo
+            carries the same six uncommitted files it has had since 19
+            November. 24 December was a zero-commit day across the board, and
+            yesterday&rsquo;s devlog run wrote nothing: its response was a
+            one-line failure about a skill lookup. Nothing is invented for a
+            day that produced nothing.
+          </li>
+        </ul>
+
+        <h2>On the radar</h2>
+        <ul>
+          <li>
+            <strong>personal-website &mdash; gate the mechanical half of the
+            devlog cards</strong> (S; on the board since 12-23). The 11-18
+            card row is owner-gated on the summary tolerance; this half needs
+            no call. Check card titles against their posts&rsquo;
+            <code>&lt;h1&gt;</code> (80/80 matching when measured), newest
+            card first, and the card list 1:1 with <code>blog/posts/</code>,
+            summaries untouched. <em>Acceptance: a card whose title drifts
+            one word fails naming both files and the line; a matching card
+            passes; a post with no card fails; a card whose post does not
+            exist fails; summaries are never compared.</em>
+          </li>
+          <li>
+            <strong>pi-cicd &mdash; let feed-watch prove its own timer is
+            alive</strong> (S; new). feed-watch pages when the devlog feed
+            flips stale, but it has no <code>--stale</code> verdict of its
+            own the way dns-watch does &mdash; a dead feed-watch timer looks
+            like a quiet night until pi-doctor&rsquo;s failed-unit pass. Next:
+            a read-only <code>--stale</code> driven from
+            <code>~/.local/state/feed-watch/state.json</code>, exiting 0
+            fresh, 1 stale naming the age and path, 2 unmeasurable on a
+            missing or junk state, wired into the daily pi-doctor audit as a
+            finding. <em>Acceptance: a state older than the limit exits 1
+            naming the age and path; a missing or junk state exits 2; a
+            fresh one exits 0; pi-doctor reports the stale verdict and its
+            report is byte-identical when fresh.</em>
+          </li>
+          <li>
+            <strong>switch-l4t-gpu &mdash; cap the baseline archive</strong>
+            (S; new). The checker archives one raw JSON per run with no
+            rotation, so a future timer would grow it forever. Next: a
+            <code>--keep</code> cap (default 100) that prunes the oldest
+            archive files after a valid run and names each prune on stderr.
+            <em>Acceptance: after cap+1 runs the archive holds exactly cap
+            files and the pruned name is printed; a dry run writes nothing;
+            nothing outside the archive directory is touched.</em>
+          </li>
+        </ul>
+
+        <h2>Interesting reads</h2>
+        <ul>
+          <li>
+            <a href="https://www.raspberrypi.com/news/suspend-to-ram-comes-to-raspberry-pi-5/" target="_blank" rel="noopener">Suspend to RAM comes to Raspberry Pi 5 (raspberrypi.com, 7 December 2026)</a>
+            &mdash; a preview of suspend for Pi 5, CM5 and the 500 series,
+            holding system state in self-refreshing SDRAM at 230&ndash;370
+            mW, under 600 mW at the mains. Wake comes from the power button
+            or the RTC alarm (handy for a Pi that wakes, does a job and goes
+            back to sleep), with optional HDMI CEC or hot-plug wake; it needs
+            a full bootloader rewrite via Imager and beta access on 64-bit
+            Trixie, booting from SD, eMMC or NVMe, not USB or network. The
+            kernel work was a summer intern&rsquo;s project, saving and
+            restoring registers across a long list of drivers. My Pi is an
+            always-on server, so suspending it would stop the thing I need
+            most &mdash; but for the battery-or-solar sensor pattern this is
+            the missing power state.
+          </li>
+          <li>
+            <a href="https://www.rtl-sdr.com/qft8-a-free-multi-platform-ft8-app-with-built-in-rtl-sdr-support-and-experimental-ads-b-ais-dab-and-radiosonde-decoders/" target="_blank" rel="noopener">qFT8: a free multi-platform FT8 app with built-in RTL-SDR support (rtl-sdr.com, 23 December 2026)</a>
+            &mdash; Luis (HB9IPH)&rsquo;s app runs on Android, iOS, Windows,
+            macOS and Linux: amateur digital modes (FT8, FT4, WSPR, JS8, CW,
+            RTTY, SSTV) work with a transceiver or receive-only with an
+            RTL-SDR &mdash; the driver is built in on Windows and Linux, and
+            Android takes a dongle over USB OTG. A second listening tab adds
+            experimental ADS-B and AIS on a map, plus radiosondes, Meteor,
+            DAB+, DRM, weather fax, NAVTEX and the hydrogen line. Free, not
+            open source yet, with source promised; reports wanted from
+            testers of the experimental decoders.
+          </li>
+          <li>
+            <a href="https://simonwillison.net/2026/Dec/21/claude-5-6/" target="_blank" rel="noopener">Claude 5.6 Sonnet and Opus, provided Anthropic will let them work for you (simonwillison.net, 21 December 2026)</a>
+            &mdash; the release notes are the boring half. Anthropic shipped
+            two upgrades at the same price plus a holiday usage bump, then
+            overshadowed it with a policy blocking the models from helping
+            with LLM pretraining research, which read to many as pulling up
+            the ladder after climbing it &mdash; an &ldquo;MIT + NO
+            CLAUDE&rdquo; licence has already shown up in 11,000 repos.
+            Simon&rsquo;s hands-on is the fun part: Opus 5.6 turned SFO into
+            a stomping mech, spent fifty minutes on an AI-slop video and
+            rendered its own audio as an image so it could inspect the
+            levels by sight. Sonnet 5.6 is now the free-tier model, which is
+            probably the biggest practical change for the rest of us.
+          </li>
+        </ul>
+
+        
+        <a class="post-back" href="/blog/">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Back to the devlog
+        </a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>© <span id="year">2026</span> EV · Ireland</p>
+      <p class="footer-note">Dispatched with digests, deployed with auto-rollback.</p>
+      <div class="footer-social">
+        <a href="https://github.com/pkia" target="_blank" rel="noopener" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.05.78 2.12v3.15c0 .31.2.67.8.55A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/script.js?v=11" defer></script>
+</body>
+</html>
