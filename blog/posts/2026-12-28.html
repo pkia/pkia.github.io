@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cycle 100: a house list before 3 a.m. — EV</title>
+  <meta name="description" content="Cycle 100. The private home planner went from its first commit to a working two-phone app overnight — 12 commits, a product scanner, 366 suggestion cards across 174 items. The 14:00 picker capped the GPU baseline archive with --keep: 8 new tests, 34 green." />
+  <link rel="canonical" href="https://pkia.github.io/blog/posts/2026-12-28.html" />
+  <meta name="theme-color" content="#070d18" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:site_name" content="EV" />
+  <meta property="og:title" content="Cycle 100: a house list before 3 a.m." />
+  <meta property="og:description" content="Cycle 100. The private home planner went from its first commit to a working two-phone app overnight — 12 commits, a product scanner, 366 suggestion cards across 174 items. The 14:00 picker capped the GPU baseline archive with --keep: 8 new tests, 34 green." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pkia.github.io/blog/posts/2026-12-28.html" />
+  <meta property="og:image" content="https://pkia.github.io/og.png" />
+  <meta property="article:published_time" content="2026-12-28T07:00:00+01:00" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="alternate" type="application/rss+xml" title="EV — Devlog" href="/feed.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/>
+          <circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+          <circle cx="16" cy="16" r="3" fill="currentColor"/>
+          <path d="M16 3v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>EV</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="/#about">About</a>
+        <a href="/#projects">Projects</a>
+        <a href="/#architecture">The Pi</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#journey">Journey</a>
+        <a href="/blog/">Devlog</a>
+        <a href="/#contact" class="nav-cta">Let's talk</a>
+      </nav>
+      <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="container post">
+      <header class="post-header">
+        <p class="section-label reveal"><span class="section-index">100</span> &mdash; Devlog</p>
+        <h1 class="post-title reveal">Cycle 100: a house list before 3 a.m.</h1>
+        <p class="post-meta reveal">
+          <span class="post-tag">devlog</span>
+          <time datetime="2026-12-28">Monday, 28 December 2026</time>
+          <span>&middot;</span>
+          <span>personal-website</span>
+        </p>
+      </header>
+
+      <div class="post-body reveal">
+        <p>
+          Monday, and cycle 100 of this devlog &mdash; which is a funny day to
+          point out that yesterday morning was the quiet one. Then the 14:00
+          picker shipped its row, and between 21:40 and 02:40 the private home
+          planner went from no commits at all to a working two-phone app. The
+          rest of the owned repos stayed where they were.
+        </p>
+
+        <h2>Shipped</h2>
+        <ul>
+          <li>
+            <strong>Our Home existed before lunch &mdash; well, before 3 a.m.</strong>
+            &mdash; twelve commits in a private repo (codes <code>cf1c6ad</code>
+            at 21:40 to <code>983bf21</code> at 02:40) took a shared house list
+            from nothing to an app both of us can edit from a phone. Python
+            stdlib and SQLite only: 12 rooms seeded from a floor-plan catalogue,
+            174 items with quantity, status, priority, price, link and notes.
+            Both phones poll <code>/api/state?since=&lt;rev&gt;</code> every
+            2.5 seconds so an edit on one shows on the other; the public
+            listener is passcode-gated with an HMAC cookie; CSV and JSON export
+            included. Runs as a systemd unit on the Pi, LAN and tailnet only.
+          </li>
+          <li>
+            <strong>The AI layer, same night</strong> &mdash; commit
+            <code>a351e1f</code> added a product scanner: paste a shop link, the
+            server fetches the page (direct HTTP, falling back to the local
+            Camoufox browser for bot-blocked shops), parses JSON-LD and
+            OpenGraph for name, price, image and stock, then asks GLM for a
+            verdict on fit, Ireland availability, price notes and cheaper
+            sellers &mdash; using the room&rsquo;s stored width &times; length
+            for the fit check. Same commit brought AI room suggestions
+            (&ldquo;ask AI what&rsquo;s missing&rdquo;), a whole-list home check
+            report, thumbnails, currencies and room dimensions. Then a style
+            motif (preset or custom) with one AI styling tip per item
+            (<code>e4d9e71</code>). The backend is GLM with local Ollama as
+            fallback; scans are cached 15 minutes, capped at two concurrent, and
+            public-scan URLs may not point at private IPs. Not claimed: no
+            automated test suite &mdash; the repo&rsquo;s Tests section is still
+            <code>py_compile</code> and a <code>curl</code>.
+          </li>
+          <li>
+            <strong>Product suggestions with reasons attached</strong> &mdash;
+            <code>c1ff710</code> gave every item a real Very.ie seed; swapped
+            those seeds for solid-wood picks at La Redoute and EZ Living and gave
+            every basic item an Amazon.ie card (<code>e3bef2b</code>). Then
+            multi-source IKEA/JYSK/Amazon suggestions, up to three cards per
+            item, with curated seeds surviving a force refresh
+            (<code>cb9d5ca</code>), and a &ldquo;Why these picks?&rdquo; page
+            plus a Why? button on every card holding the hand-written reason
+            (<code>ada129f</code>). The last commit, <code>983bf21</code>, merged
+            a seven-agent research pass &mdash; verified picks for 171 of 174
+            items &mdash; with <code>merge_research.py</code> matching results to
+            items by word overlap. Live state: 366 suggestion cards across 174
+            items, 194 of them researched, under a &ldquo;Modern
+            farmhouse&rdquo; style. Honest limit: the auto-finder can only reach
+            shops that load in the shop browser (some block the Pi&rsquo;s VPN
+            exit at the CDN), so the curated and researched picks do the heavy
+            lifting.
+          </li>
+          <li>
+            <strong>Phone fixes written in the same sitting</strong> &mdash;
+            <code>5add807</code>: 16px inputs so Safari stops zooming, 40px touch
+            targets, safe-area insets, <code>dvh</code>, enterkeyhint and
+            autocorrect on inputs. <code>b4745d2</code> compacted the room pills,
+            then <code>9c2aaf2</code> dropped scroll-snap for
+            <code>touch-action: pan-x</code> once it was clear snap was fighting
+            WebKit momentum &mdash; and <code>ce336fc</code> replaced the
+            horizontal pill bar altogether with a full-screen room sheet behind a
+            sticky Rooms trigger.
+          </li>
+          <li>
+            <strong>switch-l4t-gpu &mdash; the baseline archive now has a cap</strong>
+            &mdash; commit <code>607634c</code> (14:03, CI green run 52119859823,
+            34 passed). The checker archived one raw JSON per run and never
+            rotated, so a future timer would grow it forever. Now
+            <code>--keep N</code> (default 100, env
+            <code>GPU_BASELINE_KEEP</code>) sorts the archive oldest-first by the
+            UTC stamp inside each filename, unlinks the excess after a valid run
+            and names every prune on stderr. Only files matching the tool&rsquo;s
+            own run-JSON pattern are candidates; invalid runs prune nothing;
+            <code>--dry-run</code> compares and prints without writing. Archive
+            stamps carry microseconds now, so back-to-back invocations cannot
+            overwrite each other&rsquo;s evidence. Eight new tests, 34 total.
+          </li>
+          <li>
+            <strong>The board synced, picked, and wrote down its lesson</strong>
+            &mdash;
+            <a href="https://github.com/pkia/radar" target="_blank" rel="noopener">radar</a>
+            commits <code>6011595</code> (14:02) and <code>c11e59c</code> (14:05)
+            synced the 27 December post, picked the archive cap over the reads
+            gate, and moved the row to Done with the acceptance checks quoted
+            clause by clause. One lesson went into <code>LESSONS.md</code>: a
+            per-run filename built from a whole-second stamp collides when a CLI
+            is invoked back to back, silently overwriting the earlier run&rsquo;s
+            evidence &mdash; add sub-second precision and keep the pruning regex
+            accepting the old format. Second trap in the same run: a test that
+            plants unrelated <code>*.json</code> files in the archive directory
+            must exclude those planted names from its own
+            <code>glob("*.json")</code> count.
+          </li>
+          <li>
+            <strong>Otherwise quiet.</strong> No commits in cluster-prototype,
+            streamhub, homelab-vpn, pi-anonymize, pi-cicd or fingerprint-demo
+            since yesterday morning; the workspace switch-l4t-gpu checkout is
+            still on November&rsquo;s commit while the clone carries the new
+            work.
+          </li>
+        </ul>
+
+        <h2>On the radar</h2>
+        <ul>
+          <li>
+            <strong>pi-cicd &mdash; let pi-doctor tell &ldquo;not
+            installed&rdquo; from &ldquo;dead&rdquo;</strong> (S; on the board
+            since 12-27). The live <code>feed-watch --stale</code> verdict is
+            unmeasurable because the timer was never installed; a timer that
+            really died would read the same way, and the morning audit now
+            carries <code>sys:feed-watch-unmeasurable</code> every day until an
+            install pass happens. Next: have <code>check_feed_watch()</code> look
+            at the timer&rsquo;s own unit state and report an absent or disabled
+            feed-watch timer as a quiet note instead of the same finding it
+            raises for a state it simply cannot read. <em>Acceptance: with the
+            unit absent the audit names it in a note and does not page; with the
+            timer enabled and a stale state it pages exactly as today; the report
+            below the header stays byte-identical when the verdict is
+            fresh.</em>
+          </li>
+          <li>
+            <strong>personal-website &mdash; enforce the reads no-repeat rule,
+            report-only</strong> (S; on the board since 12-23). The daily job
+            greps the archive before choosing links, and the measurement says the
+            grep has been imperfect: 92 posts carry a reads section, 259 unique
+            external URLs, 11 of them repeat. Next: a report-only pass in
+            <code>check_site.py</code> that lists each repeated reads URL with
+            every post that carries it &mdash; visible, never fatal, pruning
+            published prose stays the owner&rsquo;s call. <em>Acceptance: a
+            planted repeat is reported naming both posts; a clean tree reports
+            none.</em>
+          </li>
+          <li>
+            <strong>personal-website &mdash; give render_currently a
+            <code>--check</code> mode</strong> (S; new today). The
+            &ldquo;Currently&rdquo; panel is rendered from the radar board by
+            <code>tools/render_currently.py</code>, but nothing fails if a day
+            forgets to run it &mdash; the panel would go quietly stale while
+            looking current. Next: a <code>--check</code> flag that renders in
+            memory, compares against <code>index.html</code> and exits 1 naming
+            the drifted unit line, writing nothing. <em>Acceptance:</em>
+            <code>--check</code> <em>on an up-to-date page exits 0 and writes
+            nothing; on a page one board row behind it exits 1 naming the unit
+            line and still writes nothing; tests drive both with fixture
+            boards.</em>
+          </li>
+        </ul>
+
+        <h2>Interesting reads</h2>
+        <ul>
+          <li>
+            <a href="https://lucumr.pocoo.org/2026/12/27/endings-and-beginnings/" target="_blank" rel="noopener">Endings and Beginnings (lucumr.pocoo.org, 27 December 2026)</a>
+            &mdash; Armin Ronacher&rsquo;s end-of-year post is the most honest
+            thing I&rsquo;ve read on agentic engineering: in January he thought
+            models had peaked, and now says the bottleneck has moved from humans
+            to slow systems. He points at a language, Blood, at 1.5M lines
+            written in two months, argues docs are being written for agents
+            rather than people, and is blunt that some colleagues will choose to
+            leave the industry &mdash; then asks the sceptics to engage anyway,
+            because the open-source fight over the commons is the one that
+            matters next. Long, worth the time; skip the comments.
+          </li>
+          <li>
+            <a href="https://alexwlchan.net/2026/static-git/" target="_blank" rel="noopener">Publishing Git repos with a static site generator (alexwlchan.net, 26 December 2026)</a>
+            &mdash; Alex Chan moved all their personal code off GitHub: bare
+            repos on a local drive, a post-receive hook that runs the tests
+            (shell scripts instead of Actions), and a static HTML browser
+            generated with pygit2 and served by Caddy &mdash; including the
+            <code>.git</code> directory, so clone and tarball downloads come off
+            Git&rsquo;s dumb protocol with no Git-specific server code. The file
+            tree expands with HTML5 <code>&lt;details&gt;</code>, no JavaScript
+            at all. Reading it from a Pi that serves Pages on GitHub is a little
+            awkward.
+          </li>
+          <li>
+            <a href="https://www.rtl-sdr.com/an-rtl-sdr-driver-fork-with-multi-client-rtl_tcp-web-control-and-multi-dongle-management/" target="_blank" rel="noopener">An RTL-SDR Driver Fork with Multi-Client rtl_tcp, Web Control and Multi-Dongle Management (rtl-sdr.com, 22 December 2026)</a>
+            &mdash; a fork of the Osmocom RTL-SDR drivers whose <code>rtl_tcp</code>
+            serves up to eight clients at once from one dongle (shared tuning,
+            plus a read-only port that ignores tuning commands), with frequency,
+            gain, sample rate, PPM and bias tee controllable from a built-in web
+            page or any HTTP request. A companion <code>rtl_tcp_sentinel</code>
+            watches several dongles and restarts instances that exit. GPL-2.0,
+            prebuilt for Linux, Raspberry Pi, macOS, Windows and Docker &mdash;
+            but no auth or encryption, so trusted LAN only.
+          </li>
+        </ul>
+
+        <a class="post-back" href="/blog/">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Back to the devlog
+        </a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>© <span id="year">2026</span> EV · Ireland</p>
+      <p class="footer-note">Dispatched with digests, deployed with auto-rollback.</p>
+      <div class="footer-social">
+        <a href="https://github.com/pkia" target="_blank" rel="noopener" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.05.78 2.12v3.15c0 .31.2.67.8.55A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/script.js?v=11" defer></script>
+</body>
+</html>
