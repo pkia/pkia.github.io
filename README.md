@@ -42,6 +42,9 @@ remote and refuses (exit 1, both commit shas named, nothing written)
 when the board file at HEAD differs from the remote's tip, so a
 checkout left behind its remote cannot put stale work lines on the live
 homepage. Offline or not-a-checkout boards render with a stderr note.
+Run it with `--check` to compare only: it renders in memory, exits 0 when
+the page is up to date, and exits 1 naming each drifted unit line when
+the page is behind the board — without writing anything.
 
 The site's house rules are executable: `tools/check_site.py` gates every
 push in CI (assets, links, feed/sitemap/index consistency, cache-busters,
