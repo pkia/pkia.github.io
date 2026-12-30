@@ -55,4 +55,8 @@ in `tools/external-allowlist` (one `url | reason` per line, same report-
 only contract): a reason on file moves a link out of the findings table,
 and an entry that stops matching a flagged URL is itself reported as
 stale so the file cannot rot. Genuinely dead links must never be listed
-there — they are the findings the summary exists to surface.
+there — they are the findings the summary exists to surface. A second
+report-only pass checks the posts' "Interesting reads" lists for repeated
+external URLs: each repeat is printed with every post and line that
+carries it, and lands in the run summary, but never affects the exit code
+— pruning published prose stays the owner's call.
