@@ -40,6 +40,11 @@ This script runs the gates instead:
               overrides. Knobs (all optional env):
               CHECK_SITE_PROBE_URL (default the site's own origin),
               CHECK_SITE_TIMEOUT (default 10 s per attempt)
+  reads       REPORT-ONLY: every external URL used in more than one
+              post's "Interesting reads" list is reported with every post
+              that carries it (file:line). Never fails the run —
+              pruning published prose is the owner's call. The stats line
+              and any repeated list also land in the run summary.
   feed        feed.xml and blog/posts/ are 1:1 — every post appears in
               exactly one <item> (link or guid), every item maps to a post
   sitemap     sitemap.xml carries every post exactly once and only lists
@@ -107,6 +112,11 @@ ADDR_PATTERNS = (
 
 BUSTER_RE = re.compile(r"(styles\.css|script\.js)\?v=(\d+)")
 BARE_ASSET_RE = re.compile(r"[\"']/(?:styles\.css|script\.js)(?![?.\w])")
+
+READS_HEADING_RE = re.compile(
+    r"<h2[^>]*>\s*Interesting\s+reads\s*</h2>\s*<ul[^>]*>(.*?)</ul>",
+    re.S | re.I)
+HREF_RE = re.compile(r"""<a\b[^>]*?\bhref\s*=\s*["']([^"']+)["']""", re.I)
 
 
 class RefCollector(HTMLParser):
@@ -455,6 +465,70 @@ def write_summary(path, block, root):
     return True
 
 
+def reads_links(text):
+    """The external http(s) links in one post's 'Interesting reads' list,
+    as [(url, line)], in order and once per post. Returns None when the
+    post carries no such section."""
+    m = READS_HEADING_RE.search(text)
+    if m is None:
+        return None
+    links = []
+    seen = set()
+    for hm in HREF_RE.finditer(m.group(1)):
+        url = html.unescape(hm.group(1)).strip()
+        split = urlsplit(url)
+        if split.scheme.lower() not in ("http", "https") or not split.netloc:
+            continue
+        if split.netloc.lower() == OUR_NETLOC:
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        line = line_of(text, m.start(1) + hm.start())
+        links.append((url, line))
+    return links
+
+
+def check_reads(root):
+    """Report-only no-repeat pass over the posts' 'Interesting reads'
+    lists. Returns (repeats, stats) where repeats is a list of
+    (url, [(post rel, line), ...]) for every external URL carried by
+    more than one post, oldest post first; stats holds the counts."""
+    post_dir = root / POSTS_DIR
+    post_files = sorted(post_dir.glob("*.html")) if post_dir.is_dir() else []
+    uses = {}
+    posts_with_reads = 0
+    for path in post_files:
+        if not POST_NAME_RE.match(path.name):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        links = reads_links(text)
+        if links is None:
+            continue
+        posts_with_reads += 1
+        for url, line in links:
+            uses.setdefault(url, []).append((rel(root, path), line))
+    repeats = [(url, where) for url, where in uses.items() if len(where) > 1]
+    repeats.sort(key=lambda uw: (uw[1][0][0], uw[0]))
+    stats = {"posts_with_reads": posts_with_reads, "unique_urls": len(uses)}
+    return repeats, stats
+
+
+def render_reads_summary(repeats, stats):
+    """The reads no-repeat block for the run summary (markdown)."""
+    lines = ["## Reads no-repeat check", "",
+             f"{stats['posts_with_reads']} post(s) carry an Interesting "
+             f"reads list, {stats['unique_urls']} unique external link(s), "
+             f"{len(repeats)} repeated — report-only; pruning published "
+             "prose is the owner's call.", ""]
+    for url, where in repeats:
+        posts = ", ".join(f"{p}:{line}" for p, line in where)
+        lines.append(f"- {url} — {len(where)} posts: {posts}")
+    if repeats:
+        lines.append("")
+    return "\n".join(lines)
+
+
 def find_faults(root):
     faults = []
 
@@ -757,14 +831,23 @@ def main(argv=None):
     if faults:
         print(f"site-check: {len(faults)} fault(s) in {stats['pages']} pages")
         return 1
+    reads_repeats, reads_stats = check_reads(root)
+    for url, where in reads_repeats:
+        carried = ", ".join(f"{p}:{line}" for p, line in where)
+        print(f"reads: repeat {url} — in {len(where)} posts: {carried}")
+    print(f"reads: {reads_stats['posts_with_reads']} post(s) with an "
+          f"Interesting reads section, {reads_stats['unique_urls']} unique "
+          f"external link(s), {len(reads_repeats)} repeated (report-only)")
     ext_checked, _ext_flagged, ext_skipped, findings, suppressed, stale = \
         check_external(external_refs, entries if allow_path else None)
     summary = summary_target(args.summary)
     if summary is not None:
         probe_detail = findings[0][1] if (ext_skipped and findings) else ""
-        write_summary(summary,
-                      render_summary(ext_checked, findings, ext_skipped,
-                                     probe_detail, suppressed, stale), root)
+        block = render_summary(ext_checked, findings, ext_skipped,
+                               probe_detail, suppressed, stale)
+        block = block.rstrip("\n") + "\n\n" + render_reads_summary(
+            reads_repeats, reads_stats)
+        write_summary(summary, block, root)
     busters = ", ".join(f"{a} v={v}" for a, v in stats["busters"].items()) or "none"
     links_note = (f"links {stats['internal_links']} internal / "
                   f"{ext_checked} external")

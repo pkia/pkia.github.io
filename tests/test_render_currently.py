@@ -626,3 +626,126 @@ def test_a_checkout_ahead_of_its_remote_also_refuses(tmp_path):
     assert r.returncode == 1
     assert local_sha in r.stderr and remote_sha in r.stderr
     assert p.read_text(encoding="utf-8") == page()
+
+
+# ------------------------------------------------------------ --check mode
+
+def test_check_on_an_up_to_date_page_exits_0_and_writes_nothing(tmp_path):
+    b = tmp_path / "IDEAS.md"
+    p = tmp_path / "index.html"
+    b.write_text(board(proposed=[
+        row("pi-cicd", "put the freshness verdict on the console page"),
+        row("radar", "make the board refuse a row it can never ship"),
+    ]), encoding="utf-8")
+    p.write_text(page(), encoding="utf-8")
+    assert run_tool(b, p).returncode == 0
+    before = p.read_bytes()
+
+    r = run_tool(b, p, "--check")
+
+    assert r.returncode == 0, r.stderr
+    assert "up to date" in r.stdout
+    assert p.read_bytes() == before
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_check_on_a_page_one_board_row_behind_exits_1_naming_the_unit_line(tmp_path):
+    b = tmp_path / "IDEAS.md"
+    p = tmp_path / "index.html"
+    b.write_text(board(proposed=[
+        row("pi-cicd", "put the freshness verdict on the console page"),
+        row("radar", "make the board refuse a row it can never ship"),
+    ]), encoding="utf-8")
+    p.write_text(page(), encoding="utf-8")
+    assert run_tool(b, p).returncode == 0
+    before = p.read_bytes()
+
+    # the board moves on, the page does not — the panel is now one row behind
+    b.write_text(board(proposed=[
+        row("pi-cicd", "put the freshness verdict on the console page"),
+        row("radar", "make the board refuse a row it can never ship"),
+        row("cluster-prototype", "restart the coordinator and prove the counter moves"),
+    ]), encoding="utf-8")
+
+    r = run_tool(b, p, "--check")
+
+    assert r.returncode == 1
+    assert "drifted" in r.stderr
+    # the newly missing line is named, with the board's expected desc
+    assert "cluster-prototype.timer" in r.stderr
+    assert "restart the coordinator and prove the counter moves" in r.stderr
+    assert "missing from the page" in r.stderr
+    # unchanged lines are not dragged into the report
+    assert "pi-cicd.timer" not in r.stderr
+    assert "nothing written" in r.stderr
+    assert p.read_bytes() == before
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_check_names_the_unit_line_whose_description_changed(tmp_path):
+    b = tmp_path / "IDEAS.md"
+    p = tmp_path / "index.html"
+    b.write_text(board(proposed=[row("pi-cicd", "the first idea")]), encoding="utf-8")
+    p.write_text(page(), encoding="utf-8")
+    assert run_tool(b, p).returncode == 0
+    before = p.read_bytes()
+
+    b.write_text(board(proposed=[row("pi-cicd", "the rewritten idea")]), encoding="utf-8")
+
+    r = run_tool(b, p, "--check")
+
+    assert r.returncode == 1
+    assert "pi-cicd.timer" in r.stderr
+    assert "the rewritten idea" in r.stderr
+    assert "the first idea" in r.stderr
+    assert p.read_bytes() == before
+
+
+def test_check_names_the_unit_line_when_a_row_moves_to_in_progress(tmp_path):
+    """Proposed -> In progress changes the unit line .timer -> .service."""
+    b = tmp_path / "IDEAS.md"
+    p = tmp_path / "index.html"
+    b.write_text(board(proposed=[row("radar", "an open idea")]), encoding="utf-8")
+    p.write_text(page(), encoding="utf-8")
+    assert run_tool(b, p).returncode == 0
+    before = p.read_bytes()
+
+    b.write_text(board(in_progress=[
+        row("radar", "an open idea", tag="picked 2026-12-29",
+            body="repo ~/radar, branch master"),
+    ]), encoding="utf-8")
+
+    r = run_tool(b, p, "--check")
+
+    assert r.returncode == 1
+    assert "radar.service" in r.stderr
+    assert "radar.timer" in r.stderr
+    assert p.read_bytes() == before
+
+
+def test_check_and_dry_run_together_are_refused(tmp_path):
+    b = tmp_path / "IDEAS.md"
+    p = tmp_path / "index.html"
+    b.write_text(board(proposed=[row("radar", "an open idea")]), encoding="utf-8")
+    before = page()
+    p.write_text(before, encoding="utf-8")
+
+    r = run_tool(b, p, "--check", "--dry-run")
+
+    assert r.returncode == 1
+    assert "mutually exclusive" in r.stderr
+    assert p.read_text(encoding="utf-8") == before
+
+
+def test_check_still_refuses_a_broken_page_shape(tmp_path):
+    b = tmp_path / "IDEAS.md"
+    p = tmp_path / "index.html"
+    b.write_text(board(proposed=[row("radar", "an open idea")]), encoding="utf-8")
+    no_location = page(items=[panel_item("devlog.timer", "waiting", "Daily 07:00 post")])
+    p.write_text(no_location, encoding="utf-8")
+
+    r = run_tool(b, p, "--check")
+
+    assert r.returncode == 1
+    assert "location.service" in r.stderr
+    assert p.read_text(encoding="utf-8") == no_location

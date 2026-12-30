@@ -29,6 +29,12 @@ prompt and window chrome are never touched. Deterministic: running it
 twice produces a byte-identical file, and a page already up to date is
 not rewritten.
 
+`--check` renders in memory and compares against the page without ever
+writing: an up-to-date page exits 0; a page that has drifted from the
+board exits 1 naming each drifted unit line (unit, expected vs on-page
+state/description), so a forgotten daily refresh fails loudly instead
+of showing a stale panel that looks current.
+
 The board is only trusted when its checkout is level with its remote:
 before writing, the board file at HEAD is compared with the same file
 at the remote tip (a fetch first, so the comparison is against what the
@@ -44,10 +50,12 @@ after changing the board (the default board is the sibling radar
 checkout, ../radar/IDEAS.md; pass --board to point elsewhere). The daily
 devlog job runs it as part of the portfolio refresh.
 
-Exit codes: 0 rendered (or already up to date); 1 a named fault —
-over-cap row, empty board, missing location line, a page shape this
-tool does not model, unreadable input, a board not level with its
-remote — and nothing is written.
+Exit codes: 0 rendered (or already up to date, or --check found no
+drift); 1 a named fault — over-cap row, empty board, missing location
+line, a page shape this tool does not model, unreadable input, a board
+not level with its remote — and nothing is written; in --check mode a
+page that drifted from the board is also exit 1, naming each drifted
+unit line, and still nothing is written.
 """
 
 from __future__ import annotations
@@ -85,6 +93,9 @@ UL_RE = re.compile(
     re.S,
 )
 ITEM_RE = re.compile(r"<li>.*?</li>", re.S)
+UNIT_SPAN_RE = re.compile(r'<span class="term-unit">(.*?)</span>', re.S)
+STATE_SPAN_RE = re.compile(r'<span class="term-state[^"]*">(.*?)</span>', re.S)
+DESC_SPAN_RE = re.compile(r'<span class="term-desc">(.*?)</span>', re.S)
 
 
 class Fault(Exception):
@@ -325,6 +336,94 @@ def render_panel(page_text, lines, page_path):
     return page_text[: m.start()] + new_ul + page_text[m.end() :]
 
 
+def _item_summary(item):
+    """-> (unit, state, desc) readable from one rendered panel <li>."""
+    unit = UNIT_SPAN_RE.search(item)
+    state = STATE_SPAN_RE.search(item)
+    desc = DESC_SPAN_RE.search(item)
+    unit_txt = unit.group(1) if unit else "(unparsed item)"
+    state_txt = state.group(1) if state else "?"
+    desc_txt = html.unescape(desc.group(1)) if desc else item.strip()
+    return unit_txt, state_txt, desc_txt
+
+
+def _panel_items(page_text, page_path):
+    uls = list(UL_RE.finditer(page_text))
+    if len(uls) != 1:
+        raise Fault(
+            f'expected exactly one <ul class="term-out"> in {page_path}, '
+            f"found {len(uls)}"
+        )
+    return ITEM_RE.findall(uls[0].group("body"))
+
+
+def describe_drift(current_text, expected_text, page_path):
+    """-> list of one-line drift reports, each naming the drifted unit line.
+
+    Compares the panel <li> items on the page against the items the board
+    renders, aligning by unit name so an inserted line names only itself.
+    Empty list means the page is up to date.
+    """
+    current = _panel_items(current_text, page_path)
+    expected = _panel_items(expected_text, page_path)
+    cur_by_unit, exp_by_unit = {}, {}
+    for raw in expected:
+        exp_by_unit.setdefault(_item_summary(raw)[0], []).append(raw)
+    for raw in current:
+        cur_by_unit.setdefault(_item_summary(raw)[0], []).append(raw)
+    cur_raws, exp_raws = set(current), set(expected)
+
+    drift = []
+    for idx, raw in enumerate(expected, 1):
+        if raw in cur_raws:
+            continue
+        unit = _item_summary(raw)[0]
+        if unit in cur_by_unit:
+            cur_raw = next(
+                (r for r in cur_by_unit[unit] if r not in exp_raws),
+                cur_by_unit[unit][0],
+            )
+            eu, es, ed = _item_summary(raw)
+            cu, cs, cd = _item_summary(cur_raw)
+            if es != cs or ed != cd:
+                drift.append(
+                    f'line {idx} {eu}: expected {es} "{ed}", '
+                    f'page has {cs} "{cd}"'
+                )
+            else:
+                drift.append(
+                    f"line {idx} {eu}: the unit line's markup differs from "
+                    "the board's rendering"
+                )
+        else:
+            _, es, ed = _item_summary(raw)
+            drift.append(
+                f'line {idx} {unit}: missing from the page — board expects '
+                f'{es} "{ed}"'
+            )
+    for idx, raw in enumerate(current, 1):
+        if raw in exp_raws:
+            continue
+        unit = _item_summary(raw)[0]
+        if unit in exp_by_unit:
+            continue  # already reported against the expected line
+        _, cs, cd = _item_summary(raw)
+        drift.append(
+            f'line {idx} {unit}: on the page ({cs} "{cd}") but not '
+            "produced by the board"
+        )
+    if not drift:
+        # same items but different bytes: ordering or surrounding markup
+        for idx, (exp, cur) in enumerate(zip(expected, current), 1):
+            if exp != cur:
+                unit = _item_summary(exp)[0]
+                drift.append(
+                    f"line {idx} {unit}: unit line out of place or differs "
+                    "in markup from the board's rendering"
+                )
+    return drift
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Render the homepage Currently panel from the radar board."
@@ -340,9 +439,16 @@ def main(argv=None):
         help="work lines to render (default 3, AGENTS.md's two-or-three)",
     )
     ap.add_argument("--dry-run", action="store_true", help="render nothing, report")
+    ap.add_argument(
+        "--check", action="store_true",
+        help="compare the rendered panel against the page; exit 1 on drift, "
+             "never write",
+    )
     args = ap.parse_args(argv)
 
     try:
+        if args.check and args.dry_run:
+            raise Fault("--check and --dry-run are mutually exclusive — pick one")
         if args.max_desc_chars <= 0:
             raise Fault("--max-desc-chars must be greater than zero")
         if args.max_lines < 1:
@@ -381,6 +487,19 @@ def main(argv=None):
         )
         tail = f"; {stamped} stamped, {prefixless} prefixless row(s) skipped"
 
+        if args.check:
+            if new_text == page_text:
+                print(f"check: up to date — {tally} already on the page; no write{tail}")
+                return 0
+            drift = describe_drift(page_text, new_text, page_path)
+            print(
+                f"FAIL: {page_path} has drifted from the board — "
+                f"{len(drift)} panel line(s) out of date; nothing written:",
+                file=sys.stderr,
+            )
+            for line in drift:
+                print(f"  {line}", file=sys.stderr)
+            return 1
         if args.dry_run:
             print(f"dry-run: would render {tally} into {page_path}{tail}")
             return 0

@@ -544,6 +544,80 @@ def test_ok_line_carries_link_counts(site):
     assert "SKIPPED" not in r.stdout
 
 
+# ---- reads pass: report-only no-repeat check -----------------------------
+# The daily devlog writer greps the archive before choosing reads, but
+# nothing checked the result. This pass lists every external URL carried
+# by more than one post's "Interesting reads" list, naming every post —
+# report-only, never fatal: pruning published prose is the owner's call.
+# The fixture's external pass is skipped (unreachable probe) so these
+# tests stay offline and only the reads output is under test.
+
+NO_NET = {"CHECK_SITE_PROBE_URL": "http://localhost:1/probe"}
+
+
+def add_reads(post_path, urls, heading="Interesting reads"):
+    body = "".join(f'<a href="{u}">read {i}</a>' for i, u in enumerate(urls))
+    post_path.write_text(post_path.read_text() +
+                         f"<h2>{heading}</h2>\n<ul><li>{body}</li></ul>\n")
+
+
+def test_reads_planted_repeat_reported_naming_both_posts(site):
+    shared = "https://example.org/shared-read"
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              [shared, "https://example.org/only-two"])
+    add_reads(site / "blog" / "posts" / "2026-11-01.html",
+              [shared, "https://example.org/only-one"])
+    r = run(site, NO_NET)
+    assert r.returncode == 0, r.stdout + r.stderr
+    lines = [ln for ln in r.stdout.splitlines()
+             if ln.startswith("reads: repeat")]
+    assert len(lines) == 1, r.stdout
+    assert shared in lines[0]
+    assert "blog/posts/2026-11-01.html" in lines[0]
+    assert "blog/posts/2026-11-02.html" in lines[0]
+    assert "2 post(s) with an Interesting reads section, 3 unique " \
+           "external link(s), 1 repeated (report-only)" in r.stdout
+
+
+def test_reads_clean_tree_reports_no_repeats(site):
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              ["https://example.org/one"])
+    add_reads(site / "blog" / "posts" / "2026-11-01.html",
+              ["https://example.org/two"])
+    r = run(site, NO_NET)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "reads: repeat" not in r.stdout
+    assert "2 post(s) with an Interesting reads section, 2 unique " \
+           "external link(s), 0 repeated (report-only)" in r.stdout
+
+
+def test_reads_ignores_internal_links_and_counts_same_post_once(site):
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              ["/blog/", "/blog/", "https://example.org/one"])
+    add_reads(site / "blog" / "posts" / "2026-11-01.html", ["/blog/"])
+    r = run(site, NO_NET)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "reads: repeat" not in r.stdout
+    assert "2 post(s) with an Interesting reads section, 1 unique " \
+           "external link(s), 0 repeated (report-only)" in r.stdout
+
+
+def test_reads_repeats_land_in_run_summary(tmp_path):
+    site = make_site(tmp_path / "site")
+    shared = "https://example.org/shared-read"
+    add_reads(site / "blog" / "posts" / "2026-11-02.html", [shared])
+    add_reads(site / "blog" / "posts" / "2026-11-01.html", [shared])
+    summary = tmp_path / "summary.md"
+    r = run(site, NO_NET, ["--summary", str(summary)])
+    assert r.returncode == 0, r.stdout + r.stderr
+    text = summary.read_text()
+    assert "## Reads no-repeat check" in text
+    assert shared in text
+    assert "blog/posts/2026-11-01.html" in text
+    assert "blog/posts/2026-11-02.html" in text
+    assert "report-only" in text
+
+
 # ---- external pass: timed, report-only, loud when skipped -----------------
 # The pass is exercised against a loopback HTTP server (localhost, random
 # port) so the real fetch path runs with zero external network. Planted
