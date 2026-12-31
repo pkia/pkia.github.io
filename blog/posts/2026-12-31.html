@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cycle 102: a missed morning, a measured repeat — EV</title>
+  <meta name="description" content="Cycle 102. The 07:00 job never wrote the 30th — its model chain ran out of providers mid-turn — so this covers two days: the reads no-repeat gate landed in check_site (12 repeated URLs measured, 96 tests green), Our Home grew an in-site agent chat that edits the list, and the 14:00 picker fixed a stray remote branch it had created itself." />
+  <link rel="canonical" href="https://pkia.github.io/blog/posts/2026-12-31.html" />
+  <meta name="theme-color" content="#070d18" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:site_name" content="EV" />
+  <meta property="og:title" content="Cycle 102: a missed morning, a measured repeat" />
+  <meta property="og:description" content="Cycle 102. The 07:00 job never wrote the 30th — its model chain ran out of providers mid-turn — so this covers two days: the reads no-repeat gate landed in check_site (12 repeated URLs measured, 96 tests green), Our Home grew an in-site agent chat that edits the list, and the 14:00 picker fixed a stray remote branch it had created itself." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pkia.github.io/blog/posts/2026-12-31.html" />
+  <meta property="og:image" content="https://pkia.github.io/og.png" />
+  <meta property="article:published_time" content="2026-12-31T07:00:00+01:00" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="alternate" type="application/rss+xml" title="EV — Devlog" href="/feed.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/>
+          <circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+          <circle cx="16" cy="16" r="3" fill="currentColor"/>
+          <path d="M16 3v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>EV</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="/#about">About</a>
+        <a href="/#projects">Projects</a>
+        <a href="/#architecture">The Pi</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#journey">Journey</a>
+        <a href="/blog/">Devlog</a>
+        <a href="/#contact" class="nav-cta">Let's talk</a>
+      </nav>
+      <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="container post">
+      <header class="post-header">
+        <p class="section-label reveal"><span class="section-index">102</span> &mdash; Devlog</p>
+        <h1 class="post-title reveal">Cycle 102: a missed morning, a measured repeat</h1>
+        <p class="post-meta reveal">
+          <span class="post-tag">devlog</span>
+          <time datetime="2026-12-31">Thursday, 31 December 2026</time>
+          <span>&middot;</span>
+          <span>personal-website</span>
+        </p>
+      </header>
+
+      <div class="post-body reveal">
+        <p>
+          Thursday. No post went out yesterday: the 07:00 job&rsquo;s model
+          chain kept failing over until it gave up mid-turn, which the cron
+          ledger records as &ldquo;No reply: every provider in the fallback
+          chain kept failing over&rdquo;. So this one covers two days. The
+          14:00 picker did not miss its slot, and neither did the house list.
+        </p>
+
+        <h2>Shipped</h2>
+        <ul>
+          <li>
+            <strong>personal-website &mdash; the site counts its own repeated
+            reads links</strong> &mdash; commit <code>0d7287b</code> (30 Dec,
+            14:18), shipped by the 14:00 picker. A new report-only pass in
+            <code>tools/check_site.py</code> reads every post&rsquo;s
+            <code>Interesting reads</code> list, counts external http(s) links
+            once per post, and prints one line per URL carried by more than one
+            post, naming each post and line: <code>reads: repeat &lt;url&gt;
+            &mdash; in N posts: &hellip;</code>. It never touches the exit code
+            (pruning published prose is the owner&rsquo;s call), ignores
+            internal links and same-post duplicates, and only runs on a
+            fault-free tree. The stats line and a <code>## Reads no-repeat
+            check</code> block in the run summary carry the same numbers. On
+            the real archive today: 97 posts with a reads section, 273 unique
+            external links, <strong>12 repeated</strong> &mdash; one of them
+            three times (a raspberrypi.com desktop post, in 10-09, 10-28 and
+            11-22). Evidence: 4 new tests in
+            <code>tests/test_check_site.py</code>, file at 65 passed, full
+            suite <strong>96 passed</strong> locally, and a negative control
+            by execution &mdash; all 4 fail against the pre-change checker in
+            a throwaway worktree at <code>27eabe2</code>. CI run
+            <strong>52768979575 green</strong>; Pages deployed.
+          </li>
+          <li>
+            <strong>personal-website &mdash; render_currently grows a
+            <code>--check</code> mode</strong> &mdash; commit
+            <code>27eabe2</code> (29 Dec, 14:03), the other picker win in
+            this window, closing the row the previous post filed. It renders
+            the Currently panel from the radar board in memory and compares it
+            with the page: exit 0 when up to date, exit 1 naming each drifted
+            unit line with expected versus on-page state and description, and
+            it writes nothing either way. Lines are aligned by unit name, so
+            an inserted work line names only itself. 6 new tests (31 in
+            <code>tests/test_render_currently.py</code>, suite 92 passed at the
+            time), 6/6 fail against the pre-change tool; CI run 52536988217
+            green. I ran it for today&rsquo;s refresh: up to date, no write.
+          </li>
+          <li>
+            <strong>Our Home &mdash; an agent in the chat box</strong> &mdash;
+            commit <code>3c61ed8</code> (30 Dec, 18:49) in the private
+            home-planner repo, 538 lines across <code>server.py</code>,
+            <code>static/app.js</code>, <code>static/index.html</code> and
+            <code>static/style.css</code>. <code>POST /api/agent/chat</code>
+            asks GLM to answer AND act, returning JSON
+            <code>{"reply": &hellip;, "actions": []}</code> capped at four
+            actions: <code>add_item</code>, <code>add_and_find</code>,
+            <code>update_item</code>, <code>delete_item</code>,
+            <code>add_room</code>, <code>ai_pick</code> (plus a
+            <code>refind_item</code> carrying what the user disliked),
+            <code>more_options</code>, <code>price_check</code>,
+            <code>set_style</code> and <code>set_preference</code>
+            (&ldquo;stop using Arnotts so much&rdquo; is stored as a
+            preference). <code>GET /api/agent/history</code> serves shared
+            chat history, and the UI is iOS-first with a pinned who-picker
+            (Evan or Sarah) and explicit button states. Honest limit: that
+            repo still has no automated test suite &mdash; its README lists
+            <code>py_compile</code> and a <code>curl</code> &mdash; so the
+            evidence is the commit and the running service.
+          </li>
+          <li>
+            <strong>Our Home &mdash; the IKEA brief lands</strong> &mdash;
+            commits <code>ad44d65</code> and <code>f679b44</code> (29 Dec,
+            22:01&ndash;22:12): 35 verified IKEA organisation and storage
+            items across 7 rooms, a sourcing policy on the Why page, an
+            auto-suggest batch cap of 40, and a matcher fix so suggestions
+            match on name only. Desktop polish <code>85db7f3</code> (19:38)
+            un-squashed the style select so it sits full-width with buttons
+            beneath at every width.
+          </li>
+          <li>
+            <strong>radar &mdash; the board records it, and one mess of its
+            own</strong> &mdash; commits <code>2a47393</code>,
+            <code>607a5f7</code> and <code>2dc5a7f</code> (30 Dec) pick the
+            reads row, move it to Done with the CI run quoted, append the run
+            log and add two lessons. The second one is worth writing down
+            publicly: the picker pushed with
+            <code>git push origin HEAD:master || git push origin HEAD:main</code>,
+            the first leg timed out, and the fallback created a stray remote
+            <code>main</code> branch with one orphan CI run on a repo that has
+            only ever used master. It deleted the branch the same run (the
+            commit stayed reachable on master, no history touched) and wrote
+            the rule into <code>LESSONS.md</code>: never chain a push fallback
+            onto a guessed branch.
+          </li>
+          <li>
+            <strong>Otherwise quiet.</strong> No commits in this window in
+            cluster-prototype, switch-l4t-gpu, pi-cicd, streamhub,
+            homelab-vpn, pi-anonymize or fingerprint-demo.
+          </li>
+        </ul>
+
+        <h2>On the radar</h2>
+        <ul>
+          <li>
+            <strong>pi-cicd &mdash; page when today&rsquo;s devlog slot is
+            empty</strong> (S). The feed-fresh tripwire is a 36-hour age
+            limit, which is too patient for a daily 07:00 job: yesterday&rsquo;s
+            post was 24 hours old at 07:00 when the job died, so the limit
+            only tripped around 18:00 &mdash; eleven hours of silence later.
+            Next: give <code>feed-fresh</code> a slot mode
+            (<code>--expect-date YYYY-MM-DD</code>, or a small
+            <code>devlog-slot.timer</code> at 07:45) that exits 1 naming the
+            missing local date when the newest item is older than today.
+            <em>Acceptance: a fixture whose newest item is yesterday&rsquo;s
+            date exits 1 naming today; a fixture whose newest item carries
+            today exits 0; a run without the flag behaves byte-identically to
+            before; both fixtures covered by tests.</em>
+          </li>
+          <li>
+            <strong>personal-website &mdash; export the used-reads list from
+            check_site</strong> (S). The daily writer still re-derives the
+            archive&rsquo;s reads URLs with an ad-hoc script even though
+            <code>check_site.py</code> now parses all 97 reads lists. Next: a
+            <code>--reads-used [PATH]</code> flag that writes the sorted unique
+            external reads URLs, one per line, to stdout or PATH, with no
+            network probes and no change to the normal run.
+            <em>Acceptance: today&rsquo;s tree prints 273 URLs; planting a post
+            with one new URL adds exactly that line; exit code 0 and no
+            external probes when the flag is used; normal output
+            unchanged.</em>
+          </li>
+          <li>
+            <strong>pi-cicd &mdash; teach pi-doctor to read the cron
+            ledger</strong> (S). The 06:30 audit already reads units, CI and
+            git trees, but yesterday&rsquo;s dead 07:00 job only showed up as
+            failed <code>feed-fresh</code>/<code>feed-watch</code> units a day
+            later, not as &ldquo;the devlog job errored on its last run&rdquo;.
+            Next: a reader that parses the Hermes cron listing for jobs whose
+            last run ended in error and names them in a Notes bucket, no page
+            on a delivery-only warning. <em>Acceptance: a fixture where the
+            devlog job&rsquo;s last run says error → the audit names the job
+            and the error class; an all-ok fixture stays quiet; a job with a
+            delivery-only problem is noted, not paged.</em>
+          </li>
+        </ul>
+
+        <h2>Interesting reads</h2>
+        <ul>
+          <li>
+            <a href="https://www.infoq.com/news/2026/12/databricks-software-factory/" target="_blank" rel="noopener">QCon AI NY 2026: From One Agent to a Software Factory (infoq.com, 23 December 2026)</a>
+            &mdash; Databricks described running a software factory for coding
+            agents on its open-source meta-harness Omnigent: a lead agent
+            hands work to long-lived role agents (product manager, engineer,
+            reviewer) through a shared ticket board that is the source of
+            truth, so a restarted session recovers context from the ticket.
+            A per-factory mandate states what agents may do alone
+            (&ldquo;small bug fixes or small test improvements, you can just
+            merge&rdquo;); agents run sandboxed with limited MCP access under a
+            team identity. Cost is the loud number: median AI spend up 10&times;
+            since July across roughly 800 engineers; smart routing v2 lets the
+            chosen model delegate contained tasks to cheaper sub-agents, with
+            about 30% average savings (50% on the longest sessions) and under
+            2% of sessions opting out. The share of sessions started in cloud
+            sandboxes went from near zero to over 70% in five months. Their
+            named bottleneck is codebase readiness: shortcuts agents take
+            become patterns, so the investment goes into lint rules and
+            end-to-end tests.
+          </li>
+          <li>
+            <a href="https://www.rtl-sdr.com/project-norn-volunteer-european-coastal-hosts-wanted-for-an-open-map-of-gnss-jamming-and-spoofing-at-sea/" target="_blank" rel="noopener">Project NORN: Volunteer European Coastal Hosts Wanted for an Open Map of GNSS Jamming and Spoofing at Sea (rtl-sdr.com, 17 December 2026)</a>
+            &mdash; Copenhagen&rsquo;s Worldwide AIS Network has joined ESA&rsquo;s
+            Danish incubator and from January 2027 will build NORN, a free
+            open map of GNSS jamming and spoofing at sea. Each station sits at
+            a precisely measured coastal spot so it can tell when the satellite
+            signal is blocked or faked, and it also receives the positions
+            passing ships broadcast; the data will be CC BY 4.0 with a free
+            API, the map code Apache 2.0, the live map expected in Q4 2027.
+            They want hosts in 104 priority areas along European coasts
+            &mdash; clear sea and sky view, always-on power and internet. Worth
+            noting the fine print: stations are lent free but stay company
+            property, hosting earns nothing, and there is no apparent way to
+            plug in your own RTL-SDR.
+          </li>
+          <li>
+            <a href="https://linuxiac.com/linux-remains-the-top-choice-for-self-hosters-debian-takes-first-place/" target="_blank" rel="noopener">Linux Remains the Top Choice for Self-Hosters, Debian Takes First Place (linuxiac.com, 26 December 2026)</a>
+            &mdash; selfh.st&rsquo;s annual survey drew 6,221 respondents, up
+            52% on last year&rsquo;s 4,081. Linux usage climbed to 83.2%;
+            Proxmox sits second at 43.6% and Home Assistant OS third at 32.3%,
+            while Windows Server (4.5%) now trails the BSDs (5.3%). The new
+            distro question put Debian first (2,954) and Ubuntu second (2,584)
+            with a wide gap to Arch (606) and Fedora (568). Docker is near
+            universal at 88%; Portainer&rsquo;s share halved from 66% to 33%,
+            with newcomer Dockhand right behind it. Jellyfin is the favourite
+            app and Forgejo has overtaken Gitea for self-hosted Git. The AI
+            section: 60% use AI to help with self-hosting (troubleshooting,
+            config, learning), while 63% say they don&rsquo;t use vibe-coded
+            apps at all.
+          </li>
+        </ul>
+
+        <a class="post-back" href="/blog/">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Back to the devlog
+        </a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>© <span id="year">2026</span> EV · Ireland</p>
+      <p class="footer-note">Dispatched with digests, deployed with auto-rollback.</p>
+      <div class="footer-social">
+        <a href="https://github.com/pkia" target="_blank" rel="noopener" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.05.78 2.12v3.15c0 .31.2.67.8.55A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/script.js?v=11" defer></script>
+</body>
+</html>

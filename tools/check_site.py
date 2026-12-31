@@ -511,7 +511,7 @@ def check_reads(root):
     repeats = [(url, where) for url, where in uses.items() if len(where) > 1]
     repeats.sort(key=lambda uw: (uw[1][0][0], uw[0]))
     stats = {"posts_with_reads": posts_with_reads, "unique_urls": len(uses)}
-    return repeats, stats
+    return repeats, stats, uses
 
 
 def render_reads_summary(repeats, stats):
@@ -815,6 +815,9 @@ def main(argv=None):
                     help="the external pass's allowlist, one 'url | reason' "
                          "per line (default: <root>/tools/external-allowlist "
                          "when present; CHECK_SITE_ALLOWLIST overrides)")
+    ap.add_argument("--reads-used", nargs='?', const='-', default=None,
+                    help="write the sorted unique external reads URLs, one per line,
+                         to PATH or stdout when invoked with no PATH (default: no)")
     args = ap.parse_args(argv)
     root = args.root.resolve()
     if not root.is_dir():
@@ -831,7 +834,7 @@ def main(argv=None):
     if faults:
         print(f"site-check: {len(faults)} fault(s) in {stats['pages']} pages")
         return 1
-    reads_repeats, reads_stats = check_reads(root)
+    reads_repeats, reads_stats, reads_uses = check_reads(root)
     for url, where in reads_repeats:
         carried = ", ".join(f"{p}:{line}" for p, line in where)
         print(f"reads: repeat {url} — in {len(where)} posts: {carried}")
