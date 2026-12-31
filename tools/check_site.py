@@ -852,6 +852,11 @@ def main(argv=None):
                     help="the external pass's allowlist, one 'url | reason' "
                          "per line (default: <root>/tools/external-allowlist "
                          "when present; CHECK_SITE_ALLOWLIST overrides)")
+    ap.add_argument("--reads-used", nargs="?", const="-", default=None,
+                    metavar="PATH",
+                    help="export the sorted unique external reads URLs, one "
+                         "per line, to PATH (or to stdout when no PATH is "
+                         "given); the external pass does not run (no probes)")
     args = ap.parse_args(argv)
     root = args.root.resolve()
     if not root.is_dir():
@@ -868,28 +873,54 @@ def main(argv=None):
     if faults:
         print(f"site-check: {len(faults)} fault(s) in {stats['pages']} pages")
         return 1
-    reads_repeats, reads_stats = check_reads(root)
+    reads_repeats, reads_stats, reads_uses = check_reads(root)
     for url, where in reads_repeats:
         carried = ", ".join(f"{p}:{line}" for p, line in where)
         print(f"reads: repeat {url} — in {len(where)} posts: {carried}")
     print(f"reads: {reads_stats['posts_with_reads']} post(s) with an "
           f"Interesting reads section, {reads_stats['unique_urls']} unique "
           f"external link(s), {len(reads_repeats)} repeated (report-only)")
-    ext_checked, _ext_flagged, ext_skipped, findings, suppressed, stale = \
-        check_external(external_refs, entries if allow_path else None)
+    # --reads-used: the export replaces the external pass (no probes), so
+    # a consumer asking for the list never pays for network checks; the
+    # reads report above still prints, unchanged.
+    if args.reads_used == "-":
+        for url in sorted(reads_uses):
+            print(url)
+    elif args.reads_used is not None:
+        write_reads_used(Path(args.reads_used).expanduser(),
+                         sorted(reads_uses), root)
+    if args.reads_used is None:
+        ext_checked, _ext_flagged, ext_skipped, findings, suppressed, \
+            stale = check_external(external_refs, entries if allow_path else None)
+    else:
+        ext_checked, ext_skipped = 0, False
+        findings, suppressed, stale = [], [], []
     summary = summary_target(args.summary)
     if summary is not None:
-        probe_detail = findings[0][1] if (ext_skipped and findings) else ""
-        block = render_summary(ext_checked, findings, ext_skipped,
-                               probe_detail, suppressed, stale)
-        block = block.rstrip("\n") + "\n\n" + render_reads_summary(
-            reads_repeats, reads_stats)
+        if args.reads_used is None:
+            probe_detail = findings[0][1] if (ext_skipped and findings) else ""
+            block = render_summary(ext_checked, findings, ext_skipped,
+                                   probe_detail, suppressed, stale)
+            block = block.rstrip("\n") + "\n\n" + render_reads_summary(
+                reads_repeats, reads_stats)
+        else:
+            # the external pass did not run: saying "0 external links"
+            # would be a claim this run never measured, so only the
+            # reads block is written
+            block = render_reads_summary(reads_repeats, reads_stats)
         write_summary(summary, block, root)
     busters = ", ".join(f"{a} v={v}" for a, v in stats["busters"].items()) or "none"
-    links_note = (f"links {stats['internal_links']} internal / "
-                  f"{ext_checked} external")
-    if ext_skipped:
-        links_note += " (external skipped: no network)"
+    if args.reads_used is not None:
+        # honest note: the external links were counted but not probed —
+        # the export asked for the reads list, not the network
+        links_note = (f"links {stats['internal_links']} internal / "
+                      f"{stats['external_refs']} external (not probed: "
+                      "--reads-used)")
+    else:
+        links_note = (f"links {stats['internal_links']} internal / "
+                      f"{ext_checked} external")
+        if ext_skipped:
+            links_note += " (external skipped: no network)"
     print(f"OK — {stats['pages']} pages, {stats['posts']} posts, feed "
           f"{stats['feed_items']} items, sitemap {stats['sitemap_locs']} locs, "
           f"index {stats['cards']} cards, {stats['asset_refs']} asset refs, "
