@@ -453,24 +453,31 @@ def test_directory_urls_resolve_to_index(site):
 
 
 def test_checker_is_read_only():
-    # The checker's one write is the run summary, and only when one is
-    # named. The scan below stays a proof of scope rather than a token
-    # ban that has to be deleted: no write/remove/exec verb anywhere,
-    # exactly ONE write call site, and its target is the summary path —
-    # never the checked tree (write_summary refuses a path inside it,
-    # proven behaviourally by test_summary_never_written_inside_tree).
+    # The checker's two writes are the run summary and the --reads-used
+    # export, each only when asked for. The scan below stays a proof of
+    # scope rather than a token ban that has to be deleted: no
+    # write/remove/exec verb anywhere, exactly TWO write call sites, and
+    # each target refuses the checked tree (proven behaviourally by
+    # test_summary_never_written_inside_tree and
+    # test_reads_used_refuses_a_path_inside_the_tree).
     src = CHECKER.read_text()
     for banned in ("write_text", "unlink", "os.remove", "shutil", "subprocess",
                    "open(", "mkdir", "rename", "rmtree", "copyfile"):
         assert banned not in src, f"checker source must not {banned!r}"
-    assert src.count("write_bytes(") == 1, "exactly one write call site"
+    assert src.count("write_bytes(") == 2, "exactly two write call sites"
     assert "target.write_bytes(existing + sep + block.encode" in src, \
-        "the only write goes to the summary target"
-    # the summary target comes from --summary / $GITHUB_STEP_SUMMARY,
-    # never from the checked root
-    target_fn = src.split("def write_summary(")[1].split("def ")[0]
+        "the first write goes to the summary target"
+    assert "target.write_bytes(out)" in src, \
+        "the second write goes to the reads-used target"
+    # both write targets come from --summary / $GITHUB_STEP_SUMMARY and
+    # --reads-used PATH — never from the checked root
+    target_fn = src.split("def write_summary(")[1].split("def write_reads_used(")[0]
     assert "root" in target_fn, "write_summary must know the tree it guards"
     assert "target.read_bytes()" in target_fn
+    export_fn = src.split("def write_reads_used(")[1].split("def reads_links(")[0]
+    assert "root in target.parents" in export_fn, \
+        "the export must refuse a target inside the checked tree"
+    assert "target.write_bytes(out)" in export_fn
 
 
 # ---- links gate: every <a href> lands ------------------------------------
@@ -616,6 +623,132 @@ def test_reads_repeats_land_in_run_summary(tmp_path):
     assert "blog/posts/2026-11-01.html" in text
     assert "blog/posts/2026-11-02.html" in text
     assert "report-only" in text
+
+
+# ---- --reads-used: export the archive's used reads URLs ------------------
+# The daily writer needs the full list of URLs the archive has already
+# used (not just the repeats) before choosing new reads; re-deriving it
+# with an ad-hoc grep is a second parser that can drift from the pass.
+# The export shares check_reads' walk, replaces the external pass (no
+# probes), never writes inside the checked tree, and leaves a normal
+# run's output alone.
+
+def test_reads_used_stdout_lists_sorted_unique_urls(site):
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              ["https://example.org/zzz", "https://example.org/one"])
+    add_reads(site / "blog" / "posts" / "2026-11-01.html",
+              ["https://example.org/zzz", "https://example.org/mid"])
+    r = run(site, NO_NET, ["--reads-used"])
+    assert r.returncode == 0, r.stdout + r.stderr
+    exported = [ln for ln in r.stdout.splitlines() if ln.startswith("http")]
+    assert exported == ["https://example.org/mid",
+                        "https://example.org/one",
+                        "https://example.org/zzz"]
+    # the shared URL is exported once, and the reads report still prints
+    assert "3 unique external link(s), 1 repeated (report-only)" in r.stdout
+    # no external pass output at all — the flag replaced it
+    assert "external:" not in r.stdout and "external:" not in r.stderr
+
+
+def test_reads_used_runs_no_probes(ext_site):
+    site, base, srv, hits = ext_site
+    p = site / "blog" / "posts" / "2026-11-01.html"
+    p.write_text(p.read_text() + f'  <a href="{base}/live">alive</a>\n')
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              ["https://example.org/one"])
+    r = run(site, {"CHECK_SITE_PROBE_URL": f"{base}/probe"}, ["--reads-used"])
+    srv.shutdown()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert hits == {}, "the export must not fetch anything, not even the probe"
+    assert "external:" not in r.stdout
+    assert "not probed: --reads-used" in r.stdout
+    assert "https://example.org/one" in r.stdout.splitlines()
+
+
+def test_reads_used_writes_the_file_and_keeps_stdout_clean(site, tmp_path):
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              ["https://example.org/b"])
+    add_reads(site / "blog" / "posts" / "2026-11-01.html",
+              ["https://example.org/a"])
+    out = tmp_path / "reads-used.txt"
+    r = run(site, NO_NET, ["--reads-used", str(out)])
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert out.read_text() == "https://example.org/a\nhttps://example.org/b\n"
+    assert "reads-used: 2 unique reads URL(s) written to" in r.stdout
+    assert "https://example.org/a" not in r.stdout.splitlines(), \
+        "with a PATH the list belongs in the file, not on stdout"
+
+
+def test_reads_used_write_failure_is_reported_not_fatal(site, tmp_path):
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              ["https://example.org/a"])
+    blocked = tmp_path / "no-such-dir" / "reads.txt"
+    r = run(site, NO_NET, ["--reads-used", str(blocked)])
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "reads-used: not written" in r.stdout
+
+
+def test_reads_used_refuses_a_path_inside_the_tree(site):
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              ["https://example.org/a"])
+    before = tree_state(site)
+    inside = site / "reads-used.txt"
+    r = run(site, NO_NET, ["--reads-used", str(inside)])
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not inside.exists()
+    assert "inside the checked tree" in r.stdout
+    assert tree_state(site) == before
+
+
+def test_reads_used_one_new_url_adds_exactly_that_line(site):
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              ["https://example.org/a", "https://example.org/b"])
+    base_urls = [ln for ln in run(site, NO_NET, ["--reads-used"])
+                 .stdout.splitlines() if ln.startswith("http")]
+    # plant one more post carrying one URL the archive never used
+    add_reads(site / "blog" / "posts" / "2026-11-01.html",
+              ["https://example.org/a", "https://example.org/new"])
+    after_urls = [ln for ln in run(site, NO_NET, ["--reads-used"])
+                  .stdout.splitlines() if ln.startswith("http")]
+    assert base_urls == ["https://example.org/a", "https://example.org/b"]
+    assert after_urls == base_urls + ["https://example.org/new"], \
+        "one new URL adds exactly one line, in sorted place"
+
+
+def test_reads_used_on_a_faulting_tree_still_fails(site, tmp_path):
+    p = site / "blog" / "posts" / "2026-11-02.html"
+    p.write_text(p.read_text() + '  <img src="/missing.png" alt="x" />\n')
+    out = tmp_path / "reads.txt"
+    r = run(site, NO_NET, ["--reads-used", str(out)])
+    assert r.returncode == 1
+    assert not out.exists(), "a faulting run exports nothing"
+
+
+def test_reads_used_summary_carries_only_the_reads_block(site, tmp_path):
+    add_reads(site / "blog" / "posts" / "2026-11-02.html",
+              ["https://example.org/a"])
+    summary = tmp_path / "summary.md"
+    r = run(site, NO_NET, ["--reads-used", str(tmp_path / "reads.txt"),
+                           "--summary", str(summary)])
+    assert r.returncode == 0, r.stdout + r.stderr
+    text = summary.read_text()
+    assert "## Reads no-repeat check" in text
+    assert "## External link check" not in text, \
+        "the external pass did not run; the summary makes no external claims"
+
+
+def test_reads_used_real_tree_matches_the_stats_count():
+    r = run(REPO, argv=["--reads-used"])
+    assert r.returncode == 0, r.stdout + r.stderr
+    urls = [ln for ln in r.stdout.splitlines() if ln.startswith("http")]
+    m = re.search(r"reads: (\d+) post\(s\) with an Interesting reads "
+                  r"section, (\d+) unique external link\(s\)", r.stdout)
+    assert m, r.stdout
+    assert len(urls) == int(m.group(2)), \
+        "the export and the stats line count the same walk"
+    assert urls == sorted(set(urls)), "sorted, unique"
+    assert "not probed: --reads-used" in r.stdout
+    assert "external:" not in r.stdout and "external:" not in r.stderr
 
 
 # ---- external pass: timed, report-only, loud when skipped -----------------

@@ -45,6 +45,14 @@ This script runs the gates instead:
               that carries it (file:line). Never fails the run —
               pruning published prose is the owner's call. The stats line
               and any repeated list also land in the run summary.
+              --reads-used [PATH] exports the same pass's full result —
+              the sorted unique external reads URLs, one per line, to
+              stdout (no PATH) or to PATH — so the daily writer can check
+              the no-repeat rule against the whole archive in one read
+              instead of re-deriving it. When the flag is given the
+              external pass does not run at all (no probes), the export
+              never lands inside the checked tree, and a run without the
+              flag is byte-identical to before.
   feed        feed.xml and blog/posts/ are 1:1 — every post appears in
               exactly one <item> (link or guid), every item maps to a post
   sitemap     sitemap.xml carries every post exactly once and only lists
@@ -63,9 +71,11 @@ This script runs the gates instead:
 
 Every fault names its file and line. Exit 0 clean, 1 on any internal
 fault; external link results are reports and never affect the exit code.
-Stdlib only. The only file this script ever writes is the run summary,
-and only when one is named ($GITHUB_STEP_SUMMARY / --summary); it never
-writes inside the checked tree, never removes anything. --root DIR checks
+Stdlib only. The only files this script ever writes are the run summary
+(only when one is named — $GITHUB_STEP_SUMMARY / --summary) and the
+--reads-used export (only when a PATH is given); both refuse a target
+inside the checked tree, and neither can change the run's exit code.
+It never writes anywhere else, never removes anything. --root DIR checks
 another tree (the tests build fixture sites and drive this CLI against
 them).
 """
@@ -465,6 +475,30 @@ def write_summary(path, block, root):
     return True
 
 
+def write_reads_used(path, urls, root):
+    """Write the sorted unique reads URLs, one per line, to PATH — never
+    inside the checked tree. A refusal or failure is reported and
+    swallowed, exactly like the summary write: the export must never
+    change the run's verdict. Returns True when the file was written."""
+    try:
+        target = path.resolve()
+    except OSError as err:
+        print(f"reads-used: not written — {err}")
+        return False
+    if target == root or root in target.parents:
+        print(f"reads-used: not written — {target} is inside the "
+              "checked tree")
+        return False
+    out = "".join(u + "\n" for u in urls).encode("utf-8")
+    try:
+        target.write_bytes(out)
+    except OSError as err:
+        print(f"reads-used: not written — {err}")
+        return False
+    print(f"reads-used: {len(urls)} unique reads URL(s) written to {target}")
+    return True
+
+
 def reads_links(text):
     """The external http(s) links in one post's 'Interesting reads' list,
     as [(url, line)], in order and once per post. Returns None when the
@@ -491,9 +525,12 @@ def reads_links(text):
 
 def check_reads(root):
     """Report-only no-repeat pass over the posts' 'Interesting reads'
-    lists. Returns (repeats, stats) where repeats is a list of
+    lists. Returns (repeats, stats, uses) where repeats is a list of
     (url, [(post rel, line), ...]) for every external URL carried by
-    more than one post, oldest post first; stats holds the counts."""
+    more than one post, oldest post first; stats holds the counts; and
+    uses is the full {url: [(post rel, line), ...]} map — the export
+    (--reads-used) and the stats are built from the same walk, so the
+    exported list and the counts line can never disagree."""
     post_dir = root / POSTS_DIR
     post_files = sorted(post_dir.glob("*.html")) if post_dir.is_dir() else []
     uses = {}
@@ -511,7 +548,7 @@ def check_reads(root):
     repeats = [(url, where) for url, where in uses.items() if len(where) > 1]
     repeats.sort(key=lambda uw: (uw[1][0][0], uw[0]))
     stats = {"posts_with_reads": posts_with_reads, "unique_urls": len(uses)}
-    return repeats, stats
+    return repeats, stats, uses
 
 
 def render_reads_summary(repeats, stats):
@@ -815,6 +852,11 @@ def main(argv=None):
                     help="the external pass's allowlist, one 'url | reason' "
                          "per line (default: <root>/tools/external-allowlist "
                          "when present; CHECK_SITE_ALLOWLIST overrides)")
+    ap.add_argument("--reads-used", nargs="?", const="-", default=None,
+                    metavar="PATH",
+                    help="export the sorted unique external reads URLs, one "
+                         "per line, to PATH (or to stdout when no PATH is "
+                         "given); the external pass does not run (no probes)")
     args = ap.parse_args(argv)
     root = args.root.resolve()
     if not root.is_dir():
@@ -831,28 +873,54 @@ def main(argv=None):
     if faults:
         print(f"site-check: {len(faults)} fault(s) in {stats['pages']} pages")
         return 1
-    reads_repeats, reads_stats = check_reads(root)
+    reads_repeats, reads_stats, reads_uses = check_reads(root)
     for url, where in reads_repeats:
         carried = ", ".join(f"{p}:{line}" for p, line in where)
         print(f"reads: repeat {url} — in {len(where)} posts: {carried}")
     print(f"reads: {reads_stats['posts_with_reads']} post(s) with an "
           f"Interesting reads section, {reads_stats['unique_urls']} unique "
           f"external link(s), {len(reads_repeats)} repeated (report-only)")
-    ext_checked, _ext_flagged, ext_skipped, findings, suppressed, stale = \
-        check_external(external_refs, entries if allow_path else None)
+    # --reads-used: the export replaces the external pass (no probes), so
+    # a consumer asking for the list never pays for network checks; the
+    # reads report above still prints, unchanged.
+    if args.reads_used == "-":
+        for url in sorted(reads_uses):
+            print(url)
+    elif args.reads_used is not None:
+        write_reads_used(Path(args.reads_used).expanduser(),
+                         sorted(reads_uses), root)
+    if args.reads_used is None:
+        ext_checked, _ext_flagged, ext_skipped, findings, suppressed, \
+            stale = check_external(external_refs, entries if allow_path else None)
+    else:
+        ext_checked, ext_skipped = 0, False
+        findings, suppressed, stale = [], [], []
     summary = summary_target(args.summary)
     if summary is not None:
-        probe_detail = findings[0][1] if (ext_skipped and findings) else ""
-        block = render_summary(ext_checked, findings, ext_skipped,
-                               probe_detail, suppressed, stale)
-        block = block.rstrip("\n") + "\n\n" + render_reads_summary(
-            reads_repeats, reads_stats)
+        if args.reads_used is None:
+            probe_detail = findings[0][1] if (ext_skipped and findings) else ""
+            block = render_summary(ext_checked, findings, ext_skipped,
+                                   probe_detail, suppressed, stale)
+            block = block.rstrip("\n") + "\n\n" + render_reads_summary(
+                reads_repeats, reads_stats)
+        else:
+            # the external pass did not run: saying "0 external links"
+            # would be a claim this run never measured, so only the
+            # reads block is written
+            block = render_reads_summary(reads_repeats, reads_stats)
         write_summary(summary, block, root)
     busters = ", ".join(f"{a} v={v}" for a, v in stats["busters"].items()) or "none"
-    links_note = (f"links {stats['internal_links']} internal / "
-                  f"{ext_checked} external")
-    if ext_skipped:
-        links_note += " (external skipped: no network)"
+    if args.reads_used is not None:
+        # honest note: the external links were counted but not probed —
+        # the export asked for the reads list, not the network
+        links_note = (f"links {stats['internal_links']} internal / "
+                      f"{stats['external_refs']} external (not probed: "
+                      "--reads-used)")
+    else:
+        links_note = (f"links {stats['internal_links']} internal / "
+                      f"{ext_checked} external")
+        if ext_skipped:
+            links_note += " (external skipped: no network)"
     print(f"OK — {stats['pages']} pages, {stats['posts']} posts, feed "
           f"{stats['feed_items']} items, sitemap {stats['sitemap_locs']} locs, "
           f"index {stats['cards']} cards, {stats['asset_refs']} asset refs, "
