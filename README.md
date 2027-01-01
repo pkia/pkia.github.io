@@ -55,8 +55,15 @@ in `tools/external-allowlist` (one `url | reason` per line, same report-
 only contract): a reason on file moves a link out of the findings table,
 and an entry that stops matching a flagged URL is itself reported as
 stale so the file cannot rot. Genuinely dead links must never be listed
-there — they are the findings the summary exists to surface. A second
+there — dead links are the findings the summary exists to surface. A second
 report-only pass checks the posts' "Interesting reads" lists for repeated
 external URLs: each repeat is printed with every post and line that
 carries it, and lands in the run summary, but never affects the exit code
-— pruning published prose stays the owner's call.
+— pruning published prose stays the owner's call. That pass can also
+export its full result: `python3 tools/check_site.py --reads-used [PATH]`
+prints (or writes) the sorted unique external reads URLs, one per line,
+so the daily writer can check the no-repeat rule against the whole
+archive without re-deriving it with an ad-hoc grep — the export and the
+stats line come from the same walk. When the flag is given the external
+pass does not run at all (no probes), the export never lands inside the
+checked tree, and a run without the flag is byte-identical to before.

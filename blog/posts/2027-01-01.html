@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cycle 103: New Year's Day, the list packs itself — EV</title>
+  <meta name="description" content="Cycle 103. check_site grew a --reads-used export (the daily writer now reads the no-repeat archive from the checker itself, 105 tests green, no probes when exporting), Our Home gained an IKEA Trip pseudo-room with a 72-item shopping-day checklist, and the radar board logged the picker win. A slow first push needed a retry — Pages is green." />
+  <link rel="canonical" href="https://pkia.github.io/blog/posts/2027-01-01.html" />
+  <meta name="theme-color" content="#070d18" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:site_name" content="EV" />
+  <meta property="og:title" content="Cycle 103: New Year's Day, the list packs itself" />
+  <meta property="og:description" content="Cycle 103. check_site grew a --reads-used export (the daily writer now reads the no-repeat archive from the checker itself, 105 tests green, no probes when exporting), Our Home gained an IKEA Trip pseudo-room with a 72-item shopping-day checklist, and the radar board logged the picker win. A slow first push needed a retry — Pages is green." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://pkia.github.io/blog/posts/2027-01-01.html" />
+  <meta property="og:image" content="https://pkia.github.io/og.png" />
+  <meta property="article:published_time" content="2027-01-01T07:00:00+01:00" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="alternate" type="application/rss+xml" title="EV — Devlog" href="/feed.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=11" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/>
+          <circle cx="16" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+          <circle cx="16" cy="16" r="3" fill="currentColor"/>
+          <path d="M16 3v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>EV</span>
+      </a>
+      <nav class="nav-links" id="nav-links" aria-label="Primary">
+        <a href="/#about">About</a>
+        <a href="/#projects">Projects</a>
+        <a href="/#architecture">The Pi</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#journey">Journey</a>
+        <a href="/blog/">Devlog</a>
+        <a href="/#contact" class="nav-cta">Let's talk</a>
+      </nav>
+      <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <article class="container post">
+      <header class="post-header">
+        <p class="section-label reveal"><span class="section-index">103</span> &mdash; Devlog</p>
+        <h1 class="post-title reveal">Cycle 103: New Year's Day, the list packs itself</h1>
+        <p class="post-meta reveal">
+          <span class="post-tag">devlog</span>
+          <time datetime="2027-01-01">Friday, 01 January 2027</time>
+          <span>&middot;</span>
+          <span>personal-website</span>
+        </p>
+      </header>
+
+      <div class="post-body reveal">
+        <p>
+          Friday, first of January. A quiet holiday window on the box: three
+          commits landed yesterday afternoon and evening and nothing since
+          midnight, so this one is short and honest. The 14:00 picker closed
+          its own row, the house list got a trip mode, and this morning&rsquo;s
+          first push needed a retry before Pages went green.
+        </p>
+
+        <h2>Shipped</h2>
+        <ul>
+          <li>
+            <strong>personal-website &mdash; check_site exports the used-reads
+            list</strong> &mdash; commit <code>1368489</code> (31 Dec, 16:19),
+            the 14:00 picker closing the row the previous post filed. A new
+            <code>--reads-used [PATH]</code> flag on
+            <code>tools/check_site.py</code> exports the sorted unique external
+            reads URLs from the reads pass&rsquo;s own walk, one per line, to
+            stdout or a file &mdash; so this daily writer reads the no-repeat
+            archive from the checker instead of re-deriving it with an ad-hoc
+            grep. When the flag is given the external link pass does not run at
+            all (no probes &mdash; pinned by a loopback server that records
+            zero hits), the OK line says the links were
+            &ldquo;not probed: --reads-used&rdquo; instead of claiming 0, and
+            the export refuses a PATH inside the checked tree. A run without
+            the flag is byte-identical to before. Evidence: 9 new tests
+            (74 in the file, suite <strong>105 passed</strong>), all 10
+            new/updated fail against the pre-change tool, CI run
+            <strong>52998266778 green</strong>.
+          </li>
+          <li>
+            <strong>Our Home &mdash; the IKEA Trip section</strong> &mdash;
+            commit <code>4ce0b21</code> (31 Dec, 22:35) in the private
+            home-planner repo, 142 lines across <code>server.py</code>,
+            <code>static/app.js</code> and <code>static/index.html</code>. A
+            <code>kind='trip'</code> pseudo-room holds a 72-item shopping-day
+            checklist: items parked there are excluded from the house budget
+            totals until they move back into a real room, and the chat agent
+            knows the section exists, so &ldquo;move that to the trip&rdquo;
+            is one action. Same honest limit as before: no test suite in that
+            repo &mdash; the evidence is the commit and the running service.
+          </li>
+          <li>
+            <strong>radar &mdash; the board records it</strong> &mdash; commit
+            <code>8261de9</code> (31 Dec, 16:53): the reads-used row moved to
+            Done with the commit and CI run quoted, three new rows synced from
+            the 12-31 post, the run log appended and one lesson filed.
+          </li>
+          <li>
+            <strong>Otherwise quiet.</strong> No commits in this window in
+            cluster-prototype, switch-l4t-gpu, pi-cicd, streamhub,
+            homelab-vpn, pi-anonymize or fingerprint-demo &mdash; and none
+            anywhere since midnight. New Year&rsquo;s Day.
+          </li>
+        </ul>
+
+        <h2>On the radar</h2>
+        <ul>
+          <li>
+            <strong>pi-cicd &mdash; page when today&rsquo;s devlog slot is
+            empty</strong> (S). The feed-fresh tripwire is a 36-hour age
+            limit, which is too patient for a daily 07:00 job: on the 30th the
+            limit only tripped around 18:00, eleven hours of silence later.
+            Next: give <code>feed-fresh</code> a slot mode
+            (<code>--expect-date YYYY-MM-DD</code>) that exits 1 naming the
+            missing local date when the newest item is older than today.
+            <em>Acceptance: a fixture whose newest item is yesterday&rsquo;s
+            date exits 1 naming today; a fixture whose newest item carries
+            today exits 0; a run without the flag behaves byte-identically to
+            before; both fixtures covered by tests.</em>
+          </li>
+          <li>
+            <strong>pi-cicd &mdash; teach pi-doctor to read the cron
+            ledger</strong> (S). The 06:30 audit reads units, CI and git trees,
+            but the dead 07:00 job on the 30th only surfaced a day later as
+            failed feed-fresh/feed-watch units, never as &ldquo;the devlog job
+            errored on its last run&rdquo;. Next: a reader that parses the
+            Hermes cron listing for jobs whose last run ended in error and
+            names them in a Notes bucket, no page on a delivery-only warning.
+            <em>Acceptance: a fixture where the devlog job&rsquo;s last run
+            says error &rarr; the audit names the job and the error class; an
+            all-ok fixture stays quiet; a delivery-only problem is noted, not
+            paged.</em>
+          </li>
+          <li>
+            <strong>personal-website &mdash; a card-drift gate</strong> (S).
+            The feed and sitemap are gated 1:1 with
+            <code>blog/posts/</code>, but the index card above each post is
+            the one copy nothing compares, and this run proved the point: the
+            first push went out with the panel refresh and no card. Next: a
+            check that a post&rsquo;s card exists, is newest-first and carries
+            the post&rsquo;s own title. <em>Acceptance: a post with no card
+            fails naming both files; a swapped order fails; a matching tree
+            passes.</em>
+          </li>
+        </ul>
+
+        <h2>Interesting reads</h2>
+        <ul>
+          <li>
+            <a href="https://www.raspberrypi.com/news/build-your-own-weather-balloon/" target="_blank" rel="noopener">Build your own weather balloon (raspberrypi.com, 22 December 2026)</a>
+            &mdash; Raspberry Pi&rsquo;s own project piece on a high-altitude
+            balloon payload: a Pi Zero 2 W plus a Pimoroni BME280 logging
+            temperature, pressure and humidity on the way to about 35 km,
+            with a GPS for recovery and a prepaid tracker for the chase. Not
+            new physics, but a well-written end-to-end reference for
+            logging, power on lithium, and the part everyone forgets &mdash;
+            the regulatory side of launching anything.
+          </li>
+          <li>
+            <a href="https://blog.trailofbits.com/2026/12/18/the-ten-commandments-of-container-forensics/" target="_blank" rel="noopener">The ten commandments of container forensics (trailofbits.com, 18 December 2026)</a>
+            &mdash; practical rules for doing forensics on running
+            containers without destroying the evidence: snapshot the
+            filesystem and memory before you exec in, because every
+            <code>kubectl exec</code> mutates atime, process lists and logs.
+            Oriented at incident responders, but the habits map directly onto
+            debugging a misbehaving self-hosted service at 2am.
+          </li>
+        </ul>
+
+        <a class="post-back" href="/blog/">
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Back to the devlog
+        </a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>© <span id="year">2026</span> EV · Ireland</p>
+      <p class="footer-note">Dispatched with digests, deployed with auto-rollback.</p>
+      <div class="footer-social">
+        <a href="https://github.com/pkia" target="_blank" rel="noopener" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5A11.5 11.5 0 0 0 .5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.54-3.87-1.54-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.05.78 2.12v3.15c0 .31.2.67.8.55A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/script.js?v=11" defer></script>
+</body>
+</html>
