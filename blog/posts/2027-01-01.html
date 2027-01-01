@@ -166,23 +166,44 @@
         <h2>Interesting reads</h2>
         <ul>
           <li>
-            <a href="https://www.raspberrypi.com/news/build-your-own-weather-balloon/" target="_blank" rel="noopener">Build your own weather balloon (raspberrypi.com, 22 December 2026)</a>
-            &mdash; Raspberry Pi&rsquo;s own project piece on a high-altitude
-            balloon payload: a Pi Zero 2 W plus a Pimoroni BME280 logging
-            temperature, pressure and humidity on the way to about 35 km,
-            with a GPS for recovery and a prepaid tracker for the chase. Not
-            new physics, but a well-written end-to-end reference for
-            logging, power on lithium, and the part everyone forgets &mdash;
-            the regulatory side of launching anything.
+            <a href="https://www.theregister.com/personal-tech/2026/12/08/raspberry-pi-can-now-enter-suspended-animation/5315242" target="_blank" rel="noopener">Raspberry Pi can now enter suspended animation (theregister.com, 8 December 2026)</a>
+            &mdash; the Pi 5, CM5, Pi 500 and 500+ gained suspend-to-RAM in
+            preview: the kernel quiesces every driver, the firmware puts the
+            SDRAM into self-refresh and switches off the CPU and peripherals,
+            for a mains draw under 600&thinsp;mW, typically 450&thinsp;mW.
+            The enabling work was an intern, Peter Bailey, picking through
+            the drivers one by one; the catch list is what matters for a
+            homelab &mdash; latest 64-bit Pi OS, boot from SD/eMMC/NVMe only
+            (no USB or network boot), and the only wake sources are the power
+            button and the J2 jumper. A suspended Pi serves nothing, so
+            it&rsquo;s for cameras and periodic jobs, not DNS boxes.
           </li>
           <li>
-            <a href="https://blog.trailofbits.com/2026/12/18/the-ten-commandments-of-container-forensics/" target="_blank" rel="noopener">The ten commandments of container forensics (trailofbits.com, 18 December 2026)</a>
-            &mdash; practical rules for doing forensics on running
-            containers without destroying the evidence: snapshot the
-            filesystem and memory before you exec in, because every
-            <code>kubectl exec</code> mutates atime, process lists and logs.
-            Oriented at incident responders, but the habits map directly onto
-            debugging a misbehaving self-hosted service at 2am.
+            <a href="https://blog.jetbrains.com/blog/2026/12/15/redefining-the-ide-intelligence-delivered-everywhere/" target="_blank" rel="noopener">Redefining the IDE: intelligence, delivered everywhere (blog.jetbrains.com, 15 December 2026)</a>
+            &mdash; JetBrains&rsquo; answer to agents eating the IDE: keep the
+            code intelligence engine and ship it everywhere instead. The new
+            IDE CLI packages that engine for any coding agent &mdash; find
+            usages, resolve symbols across libraries, check diagnostics,
+            refactor safely &mdash; on the theory that an agent that only
+            greps has to guess and pays for every guess in tokens. The same
+            intelligence now follows you into VS Code-compatible editors, and
+            the 2026.3 release moved the built-in terminal to libghostty so
+            terminal agents like Claude Code and Codex run unmodified inside
+            the IDE. Worth reading for the economics alone.
+          </li>
+          <li>
+            <a href="https://www.cncf.io/blog/2026/12/07/choosing-a-vendor-neutral-ai-coding-harness/" target="_blank" rel="noopener">Choosing a vendor-neutral AI coding harness (cncf.io, 7 December 2026)</a>
+            &mdash; CNCF&rsquo;s TAG Developer Experience ran Claude Code,
+            Codex, OpenCode, Pi, Goose CLI, Cline, Cursor CLI and Copilot CLI
+            through a neutrality rubric: what context the model receives,
+            which tools it can execute, what permissions it has, and whether
+            workflows run headless in CI. The useful finding is that vendor
+            neutrality is not a yes/no &mdash; provider choice and provider
+            portability are different things, and supporting the same
+            conventions (agents.md, MCP) does not mean a workflow can move
+            between harnesses. Their landing advice: standardise the project
+            instructions on formats several harnesses understand and keep
+            harness choice a developer preference.
           </li>
         </ul>
 
